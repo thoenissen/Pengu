@@ -11,7 +11,8 @@ Branch: `claude/hopeful-lamport-na04j2`, designated by the session.
 
 ## Maintainer answers
 
-None.
+- Where does the Twitch navigation entry lead until #9? Option A: a page that says "Notifications cannot be managed yet."
+- May the tests use a container image with a browser to check the width? Option A: yes, `chromedp/headless-shell`, pinned, through the existing Testcontainers package.
 
 ## Decisions
 
@@ -24,4 +25,4 @@ None.
 
 ## Next step
 
-Waiting for the maintainer's answers to the two open questions in `01-planner.md`; then the planner folds them into `02-planner.md`.
+Planner folds the answers into `02-planner.md`; then the plan review writes `03-plan-reviewer.md`.
