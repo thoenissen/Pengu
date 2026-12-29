@@ -3,6 +3,13 @@
 <header>
     <nav>
         <NavLink class="home" href="" Match="NavLinkMatch.All">Pengu</NavLink>
+        <AuthorizeView>
+            <div class="sections">
+                <NavLink href="/" Match="NavLinkMatch.All">Overview</NavLink>
+                <NavLink href="/twitch">Twitch</NavLink>
+                <NavLink href="/settings">Settings</NavLink>
+            </div>
+        </AuthorizeView>
         <AccountNavigation />
     </nav>
 </header>

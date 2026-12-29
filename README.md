@@ -3,7 +3,7 @@
 Pengu is a self-hosted multi-purpose Discord bot with a web interface.
 
 > [!NOTE]
-> Pengu is in early development. So far it contains the foundation: a bot with a `/ping` command and a web interface with a sign-in for the administrators of the Discord server, which shows the state of the bot.
+> Pengu is in early development. So far it contains the foundation: a bot with a `/ping` command and a web interface with a sign-in for the administrators of the Discord server, which shows the state of the bot and has a settings page for the Twitch credentials.
 
 ## Technology
 

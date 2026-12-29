@@ -1,0 +1,33 @@
+@page "/settings"
+
+<PageTitle>Settings</PageTitle>
+
+<h1>Settings</h1>
+
+@if (_status != null)
+{
+    @if (_isSaved)
+    {
+        <p role="status">The settings were saved.</p>
+    }
+
+    <EditForm EditContext="_editContext" FormName="settings" OnSubmit="SaveAsync">
+        <h2>Twitch</h2>
+
+        <div class="field">
+            <label for="client-id">Client ID</label>
+            <InputText id="client-id" autocomplete="off" @bind-Value="Input!.ClientId" />
+            <ValidationMessage For="() => Input!.ClientId" />
+        </div>
+
+        <div class="field">
+            <label for="client-secret">Client secret</label>
+            @* InputText would write the entered secret back into the page. *@
+            <input id="client-secret" type="password" name="Input.ClientSecret" autocomplete="new-password" aria-describedby="client-secret-status" />
+            <span id="client-secret-status">@ClientSecretStatusText</span>
+            <ValidationMessage For="() => Input!.ClientSecret" />
+        </div>
+
+        <button type="submit" class="button">Save</button>
+    </EditForm>
+}

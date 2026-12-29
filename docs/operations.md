@@ -13,6 +13,8 @@ All settings are required. Without one of them, the application stops and names 
 | `Discord__ServerId` | yes | ID of the Discord server, see [discord.md](discord.md#copy-the-server-id) |
 | `Discord__ClientSecret` | yes | OAuth2 client secret for the sign-in, see [discord.md](discord.md#set-up-the-sign-in) |
 
+The credentials of the Twitch application are not environment variables. An administrator enters the client ID and the client secret on the *Settings* page of the web interface; they apply without a restart.
+
 ## Container
 
 ```yaml
@@ -69,7 +71,7 @@ Pengu creates and updates its schema on startup, before the bot and the web inte
 docker compose exec -T database pg_dump -U pengu -Fc pengu > pengu.dump
 ```
 
-Create a backup before every update. It contains the Data Protection keys unencrypted, so protect it like a secret.
+Create a backup before every update. It contains the encrypted settings together with the unencrypted Data Protection keys that decrypt them, so protect it like a secret.
 
 ### Restore
 
@@ -100,7 +102,7 @@ While Discord is not reachable, nobody can sign in, and signed-in administrators
 
 ## Health and logs
 
-- `GET /health` answers `200` while the web application runs and the database is reachable, and `503` when the database is lost. It does not cover the connection to Discord; the start page shows its state.
+- `GET /health` answers `200` while the web application runs and the database is reachable, and `503` when the database is lost. It does not cover the connection to Discord; the overview page shows its state.
 - Until the database is reachable for the first time after a start, the port is closed, so the reverse proxy answers with its own error, usually `502`.
 - Logs are written to the console as structured JSON.
 

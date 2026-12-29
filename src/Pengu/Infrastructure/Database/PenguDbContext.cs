@@ -21,6 +21,15 @@ public sealed class PenguDbContext : DbContext, IDataProtectionKeyContext
 
     #endregion // Constructor
 
+    #region Properties
+
+    /// <summary>
+    /// Settings that are edited in the web interface
+    /// </summary>
+    public DbSet<Setting> Settings => Set<Setting>();
+
+    #endregion // Properties
+
     #region IDataProtectionKeyContext
 
     /// <inheritdoc/>

@@ -1,4 +1,5 @@
 using Pengu.Components;
+using Pengu.Features.Twitch;
 using Pengu.Infrastructure.Access;
 using Pengu.Infrastructure.Bot;
 using Pengu.Infrastructure.Database;
@@ -14,6 +15,7 @@ builder.Services.AddPenguDatabase();
 builder.Services.AddPenguHealthChecks();
 builder.Services.AddPenguBot();
 builder.Services.AddPenguAccess();
+builder.Services.AddPenguTwitch();
 builder.Services.AddRazorComponents()
                 .AddInteractiveServerComponents();
 

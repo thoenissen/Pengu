@@ -5,7 +5,7 @@ using Pengu.Infrastructure.Bot;
 namespace Pengu.Components.Pages;
 
 /// <summary>
-/// Start page with the state of the bot
+/// Overview page with the state of the bot
 /// </summary>
 public partial class Home
 {

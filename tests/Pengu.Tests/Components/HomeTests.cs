@@ -25,6 +25,7 @@ public class HomeTests : BunitContext
 
         var component = Render<Home>();
 
+        Assert.Equal("Overview", component.Find("h1").TextContent);
         Assert.Equal("Disconnected", component.Find("#bot-status").TextContent);
     }
 
