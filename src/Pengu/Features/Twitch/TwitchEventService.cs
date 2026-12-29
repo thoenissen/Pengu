@@ -49,6 +49,12 @@ public sealed class TwitchEventService : BackgroundService
     private readonly ILogger<TwitchEventService> _logger;
 
     /// <summary>
+    /// Times at which repeated reconciliations are due in milliseconds since the start of the system. An entry remains until a
+    /// run has started at or after it, because only this run no longer depends on the outdated answers.
+    /// </summary>
+    private readonly SortedSet<long> _followUps = [];
+
+    /// <summary>
     /// ID of the event that failed last
     /// </summary>
     private string? _failedMessageId;
@@ -79,7 +85,7 @@ public sealed class TwitchEventService : BackgroundService
     private long? _nextEventAttempt;
 
     /// <summary>
-    /// Next reconciliation in milliseconds since the start of the system
+    /// Next regular reconciliation or next attempt of a failed one in milliseconds since the start of the system
     /// </summary>
     private long _nextReconciliation;
 
@@ -334,16 +340,29 @@ public sealed class TwitchEventService : BackgroundService
     }
 
     /// <summary>
+    /// Determines when the next reconciliation is due without a request
+    /// </summary>
+    /// <returns>Milliseconds since the start of the system</returns>
+    private long GetNextReconciliation()
+    {
+        return _followUps.Count > 0 ? Math.Min(_nextReconciliation, _followUps.Min) : _nextReconciliation;
+    }
+
+    /// <summary>
     /// Runs the reconciliation when it is due or requested and schedules the next one
     /// </summary>
     /// <param name="stoppingToken">Cancelled when the application stops</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private async Task ReconcileAsync(CancellationToken stoppingToken)
     {
-        if (_signals.TryTakeReconciliationRequest(out var isRepeated) == false && _nextReconciliation > Environment.TickCount64)
+        if (_signals.TryTakeReconciliationRequest(out var isRepeated) == false && GetNextReconciliation() > Environment.TickCount64)
         {
             return;
         }
+
+        var startedAt = Environment.TickCount64;
+
+        _followUps.RemoveWhere(followUp => followUp <= startedAt);
 
         var result = isRepeated ? TwitchReconciliationResult.FollowUpRequired : TwitchReconciliationResult.Completed;
 
@@ -376,8 +395,13 @@ public sealed class TwitchEventService : BackgroundService
         else
         {
             _reconciliationFailures = 0;
-            _nextReconciliation = GetTimeAfter(_isFollowUpRequired ? _options.FollowUpDelay : _options.ReconciliationInterval);
-            _isFollowUpRequired = false;
+            _nextReconciliation = GetTimeAfter(_options.ReconciliationInterval);
+
+            if (_isFollowUpRequired)
+            {
+                _followUps.Add(GetTimeAfter(_options.FollowUpDelay));
+                _isFollowUpRequired = false;
+            }
         }
     }
 
@@ -393,7 +417,7 @@ public sealed class TwitchEventService : BackgroundService
             await ProcessEventsAsync(stoppingToken);
             await ReconcileAsync(stoppingToken);
 
-            var next = Math.Min(_nextReconciliation, _nextEventAttempt ?? long.MaxValue);
+            var next = Math.Min(GetNextReconciliation(), _nextEventAttempt ?? long.MaxValue);
 
             await _signals.WaitForProcessingAsync(TimeSpan.FromMilliseconds(Math.Max(0, next - Environment.TickCount64)), stoppingToken);
         }

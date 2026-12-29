@@ -1,5 +1,8 @@
 using System.Net;
 
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+
 using Pengu.Features.Twitch;
 using Pengu.Tests.Infrastructure.Database;
 
@@ -12,6 +15,15 @@ namespace Pengu.Tests.Features.Twitch;
 [Collection<PostgresCollection>]
 public class TwitchReconcilerTests
 {
+    #region Constants
+
+    /// <summary>
+    /// Name of the request that lists the subscriptions
+    /// </summary>
+    private const string SubscriptionsRequest = "GET /helix/eventsub/subscriptions";
+
+    #endregion // Constants
+
     #region Fields
 
     /// <summary>
@@ -196,6 +208,95 @@ public class TwitchReconcilerTests
             await application.WaitForSubscriptionsAsync(3);
 
             Assert.Contains("revoked the subscription stream.offline: version_removed", application.Logs.GetText(), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// The run after a revocation is repeated, because Twitch can still list the subscription as enabled; a run in between does not prevent this
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RevocationRequiresRepetition()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            await application.StartConnectedAsync();
+
+            application.Clock.Advance(TimeSpan.FromMinutes(6));
+            SetFollowUpDelay(application, TimeSpan.FromMilliseconds(500));
+
+            var runs = 0;
+
+            // The first two runs see the state before the revocation.
+            application.Twitch.OnRequest = request =>
+                                           {
+                                               if (request.Name == SubscriptionsRequest && ++runs == 3)
+                                               {
+                                                   application.Twitch.Subscriptions.Single(subscription => subscription.Type == "stream.offline").Status = "version_removed";
+                                               }
+
+                                               return Task.FromResult<HttpStatusCode?>(null);
+                                           };
+
+            await application.Twitch.Sessions[0].SendAsync(TwitchMessages.CreateRevocation("stream.offline"));
+            await TwitchApplication.WaitAsync(() => Volatile.Read(ref runs) > 0, "first run");
+            await application.ReconcileAsync();
+            await TwitchApplication.WaitAsync(() => application.Twitch.Subscriptions.Count == 4, "restored subscription");
+
+            Assert.Equal(["channel.update", "stream.offline", "stream.online"], GetEnabledTypes(application));
+        }
+    }
+
+    /// <summary>
+    /// The run that creates a subscription is repeated, because a stream that started just before may not be listed yet; a run in between does not prevent this
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task CreatedSubscriptionRequiresRepetition()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            await application.StartConnectedAsync();
+
+            application.Clock.Advance(TimeSpan.FromMinutes(6));
+            SetFollowUpDelay(application, TimeSpan.FromMilliseconds(500));
+
+            application.Twitch.DeleteSubscriptions("stream.online");
+            application.Twitch.StartStream(TwitchApplication.Channel, "1");
+            ShowStreamsFromRun(application, 3);
+
+            await application.ReconcileAsync();
+            await application.ReconcileAsync();
+            await application.WaitForStreamAsync(stream => stream is { TwitchStreamId: "1", IsLive: true }, "recorded start");
+        }
+    }
+
+    /// <summary>
+    /// A repetition that was required later takes place although an earlier one was due in between
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EveryRequiredRepetitionTakesPlace()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            await application.StartConnectedAsync();
+
+            application.Clock.Advance(TimeSpan.FromMinutes(6));
+            application.Twitch.DeleteSubscriptions("stream.offline");
+            SetFollowUpDelay(application, TimeSpan.FromMilliseconds(200));
+
+            // Two requested runs and the repetition of the first one see the state before the start.
+            application.Twitch.StartStream(TwitchApplication.Channel, "1");
+            ShowStreamsFromRun(application, 4);
+
+            await application.ReconcileAsync();
+
+            application.Twitch.DeleteSubscriptions("stream.online");
+            SetFollowUpDelay(application, TimeSpan.FromSeconds(3));
+
+            await application.ReconcileAsync();
+            await application.WaitForStreamAsync(stream => stream is { TwitchStreamId: "1", IsLive: true }, "recorded start");
         }
     }
 
@@ -907,6 +1008,37 @@ public class TwitchReconcilerTests
     private static void AssertTime(DateTimeOffset expected, DateTimeOffset actual)
     {
         Assert.Equal(expected, actual, TimeSpan.FromMilliseconds(1));
+    }
+
+    /// <summary>
+    /// Changes the time before a repetition in the running application, so the ones that were required before stay without an effect
+    /// </summary>
+    /// <param name="application">Application</param>
+    /// <param name="delay">Time</param>
+    private static void SetFollowUpDelay(TwitchApplication application, TimeSpan delay)
+    {
+        application.Factory.Services.GetRequiredService<IOptions<TwitchOptions>>().Value.FollowUpDelay = delay;
+    }
+
+    /// <summary>
+    /// Lets Twitch list the live streams only from a certain run on
+    /// </summary>
+    /// <param name="application">Application</param>
+    /// <param name="number">Number of the run, starting with one for the next run</param>
+    private static void ShowStreamsFromRun(TwitchApplication application, int number)
+    {
+        var runs = 0;
+
+        application.Twitch.OutdatedStreams = new Dictionary<string, TwitchStubStream>();
+        application.Twitch.OnRequest = request =>
+                                       {
+                                           if (request.Name == TwitchServerStub.StreamsRequest && ++runs == number)
+                                           {
+                                               application.Twitch.OutdatedStreams = null;
+                                           }
+
+                                           return Task.FromResult<HttpStatusCode?>(null);
+                                       };
     }
 
     /// <summary>
