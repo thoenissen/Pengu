@@ -29,4 +29,4 @@ None yet.
 
 ## Next step
 
-Revision 1 of 2: a fresh planner addresses the four blocking findings and the notes of `03-plan-reviewer.md` in `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
+A fresh plan reviewer reviews `04-planner.md` (revision 1 of 2) and writes `05-plan-reviewer.md`.
