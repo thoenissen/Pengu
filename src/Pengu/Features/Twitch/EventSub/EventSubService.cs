@@ -130,6 +130,30 @@ public sealed class EventSubService : BackgroundService
     }
 
     /// <summary>
+    /// Finds the reason why events of a replaced connection could be lost
+    /// </summary>
+    /// <param name="replaced">Reader of the connection, which is disposed already</param>
+    /// <returns>Exception, or <see langword="null"/> when everything that arrived was handled</returns>
+    private static async Task<Exception?> FindLossAsync(EventSubReader replaced)
+    {
+        try
+        {
+            await replaced.Completion;
+
+            return null;
+        }
+        catch (WebSocketException)
+        {
+            // Twitch may drop a replaced connection without closing it.
+            return null;
+        }
+        catch (Exception exception)
+        {
+            return exception;
+        }
+    }
+
+    /// <summary>
     /// Makes one attempt to connect and keeps the connection until it ends, then waits until the next attempt
     /// </summary>
     /// <param name="stoppingToken">Cancelled when the application stops</param>
@@ -231,9 +255,8 @@ public sealed class EventSubService : BackgroundService
                         var replaced = reader;
 
                         reader = replacement;
-                        TakeOver(credentials, replaced, replacement);
 
-                        await replaced.DisposeAsync();
+                        await TakeOverAsync(credentials, replaced, replacement);
                     }
                 }
 
@@ -430,28 +453,46 @@ public sealed class EventSubService : BackgroundService
     }
 
     /// <summary>
-    /// Continues the session on another connection, or starts a new one when events could have been lost
+    /// Continues the session on another connection, or starts a new one when events could have been lost, and closes the previous connection
     /// </summary>
     /// <param name="credentials">Credentials</param>
-    /// <param name="replaced">Reader of the previous connection</param>
+    /// <param name="replaced">Reader of the previous connection; it is disposed</param>
     /// <param name="replacement">Reader of the new connection</param>
-    private void TakeOver(TwitchCredentials credentials, EventSubReader replaced, EventSubReader replacement)
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task TakeOverAsync(TwitchCredentials credentials, EventSubReader replaced, EventSubReader replacement)
     {
-        if (replaced.Session is { } session && replaced.Completion.IsCompleted == false && replaced.ConduitId == replacement.ConduitId)
-        {
-            session.Continue(replacement.SessionId, _timeProvider.GetUtcNow());
-            replacement.Session = session;
-
-            _logger.LogInformation("The Twitch session continues on another connection.");
-
-            _signals.RequestReconciliation();
-        }
-        else
+        if (replaced.Session is not { } session || replaced.Completion.IsCompleted || replaced.ConduitId != replacement.ConduitId)
         {
             replaced.Session?.End();
 
             Publish(credentials, replacement);
+
+            await replaced.DisposeAsync();
+
+            return;
         }
+
+        session.Continue(replacement.SessionId, _timeProvider.GetUtcNow());
+
+        await replaced.DisposeAsync();
+
+        if (await FindLossAsync(replaced) is { } loss)
+        {
+            _logger.LogWarning(IsExpected(loss) ? null : loss, "Not all events of the previous connection to Twitch were stored: {Reason}", loss.Message);
+
+            session.End();
+
+            Publish(credentials, replacement);
+
+            return;
+        }
+
+        // Until now, a message of the new connection would have confirmed that the events before it are stored.
+        replacement.Session = session;
+
+        _logger.LogInformation("The Twitch session continues on another connection.");
+
+        _signals.RequestReconciliation();
     }
 
     /// <summary>

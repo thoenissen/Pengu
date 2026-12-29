@@ -161,6 +161,7 @@ public class EventSubServiceTests
 
             var session = application.Connection.Session;
             var previous = Assert.Single(application.Twitch.Sessions);
+            var runs = application.Twitch.CountRequests(TwitchServerStub.StreamsRequest);
             var assignment = new TaskCompletionSource();
             var wasOpen = false;
 
@@ -188,6 +189,7 @@ public class EventSubServiceTests
 
             Assert.True(wasOpen);
             Assert.False(previous.HasEnded);
+            Assert.Equal(runs, application.Twitch.CountRequests(TwitchServerStub.StreamsRequest));
 
             assignment.SetResult();
 
@@ -203,6 +205,94 @@ public class EventSubServiceTests
             Assert.Equal(next.Id, session!.SessionId);
             Assert.False(session.HasEnded);
             Assert.Equal(TwitchConnectionStatus.Connected, application.Connection.Status);
+
+            // The live state is compared nevertheless.
+            await TwitchApplication.WaitAsync(() => application.Twitch.CountRequests(TwitchServerStub.StreamsRequest) == runs + 1, "reconciliation");
+        }
+    }
+
+    /// <summary>
+    /// An event of the previous connection that cannot be stored after the move to the new one interrupts the session, whose last
+    /// message does not vouch for the time after the lost event
+    /// </summary>
+    /// <param name="isCancelled">Value indicating whether storing takes too long instead of failing</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EventLostDuringReconnectInterruptsSession(bool isCancelled)
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            application.Configure = options => options.CloseTimeout = isCancelled ? TimeSpan.FromMilliseconds(500) : TimeSpan.FromSeconds(20);
+
+            await application.StartConnectedAsync();
+
+            using (var release = new ManualResetEventSlim())
+            {
+                var session = application.Connection.Session!;
+                var previous = Assert.Single(application.Twitch.Sessions);
+                var assignment = new TaskCompletionSource();
+                var inserts = 0;
+
+                application.Twitch.OnRequest = async request =>
+                                               {
+                                                   if (request.Name == TwitchServerStub.AssignRequest)
+                                                   {
+                                                       await assignment.Task;
+                                                   }
+
+                                                   return null;
+                                               };
+                application.DatabaseFailures.Selector = command =>
+                                                        {
+                                                            if (command.Contains("INSERT INTO \"TwitchEvents\"", StringComparison.Ordinal) == false || Interlocked.Increment(ref inserts) != 1)
+                                                            {
+                                                                return false;
+                                                            }
+
+                                                            release.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+
+                                                            return isCancelled == false;
+                                                        };
+
+                await application.Twitch.RequestReconnectAsync(previous);
+                await TwitchApplication.WaitAsync(() => application.Twitch.Requests[^1] == TwitchServerStub.AssignRequest, "assignment of the new session");
+
+                var next = application.Twitch.Sessions[^1];
+
+                await previous.SendAsync(CreateChange("lost"));
+                await TwitchApplication.WaitAsync(() => Volatile.Read(ref inserts) == 1, "running insert");
+
+                var lostAt = application.Now;
+
+                assignment.SetResult();
+
+                await TwitchApplication.WaitAsync(() => session.SessionId == next.Id, "moved session");
+
+                application.Clock.Advance(TimeSpan.FromMinutes(1));
+
+                await next.SendAsync(CreateChange("next"));
+                await TwitchApplication.WaitAsync(async () => await GetMessageIdsAsync(application) is ["next"], "event of the new session");
+
+                if (isCancelled)
+                {
+                    // This is longer than the time to close the connection.
+                    await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+                }
+
+                release.Set();
+
+                await TwitchApplication.WaitAsync(() => session.HasEnded, "interrupted session");
+                await TwitchApplication.WaitAsync(() => application.Connection.Session is { HasEnded: false }, "new session");
+
+                Assert.Equal(["next"], await GetMessageIdsAsync(application));
+                Assert.True(session.LastMessageAt <= lostAt);
+                Assert.True(application.Connection.Session!.AssignedAt > lostAt);
+                Assert.Equal(next.Id, application.Connection.Session.SessionId);
+                Assert.Equal(2, application.Twitch.Sessions.Count);
+                Assert.Equal(TwitchConnectionStatus.Connected, application.Connection.Status);
+            }
         }
     }
 

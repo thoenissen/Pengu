@@ -81,7 +81,8 @@ public sealed class EventSubReader : IAsyncDisposable
     public Task<Uri> ReconnectAddress => _reconnectAddress.Task;
 
     /// <summary>
-    /// Session that the connection serves, or <see langword="null"/> while it is not assigned to the conduit
+    /// Session that the connection serves, or <see langword="null"/> while it is not assigned to the conduit or a replaced
+    /// connection can still deliver events
     /// </summary>
     public EventSubSession? Session
     {
