@@ -27,4 +27,4 @@ None yet.
 
 ## Next step
 
-Repair round 1: the implementer writes `06-implementer.md` for note 1 of `05-reviewer.md`; then a fresh reviewer writes `07-reviewer.md`.
+Repair round 2: the implementer writes `08-implementer.md` for finding 2 of `07-reviewer.md`; then a fresh reviewer writes `09-reviewer.md`.
