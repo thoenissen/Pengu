@@ -8,7 +8,11 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+Answers to the open questions of `01-planner.md`:
+
+1. Verification against the real Twitch API: option C, build without the check. The maintainer sees no reason to expect that Twitch rejects the documented approach.
+2. Check of the credentials: option A, check on every save and always store the values; no objection to the proposed texts.
+3. End of a stream that Pengu missed: option C, the end is marked as unknown and the message shows no duration. Concept 6.4 changes accordingly.
 
 ## Decisions
 
@@ -22,4 +26,4 @@ None yet.
 
 ## Next step
 
-The run waits for the maintainer's answers to the three open questions of `01-planner.md`. For question 1 the lead offered an additional option: the maintainer creates the app access token and saves it as a network secret for `api.twitch.tv`, which works in the running session; the client ID is not a secret. Afterwards the planner folds the answers into `02-planner.md`.
+The planner folds the answers into `02-planner.md`; then the plan reviewer reviews it.
