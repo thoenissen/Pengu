@@ -23,7 +23,7 @@ Verdict: running
 
 ## Follow-up candidates
 
-None yet.
+- With several hosts, `/health` may answer `503` for up to about ten seconds after the database is back (`10-implementer.md`, inferred, not tried). Undecided.
 
 ## Next step
 
