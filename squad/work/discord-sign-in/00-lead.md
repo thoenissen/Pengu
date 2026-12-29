@@ -10,7 +10,8 @@ Branch: `claude/eloquent-mendel-0tg8o4` (designated by the session). Docker is n
 
 ## Maintainer answers
 
-None yet.
+- Q1 (what an anonymous visitor sees first): neither option as written. A start screen with the logo, and the sign-in button in the navigation bar.
+- Q2 (how long a sign-in lasts): option B, 14 days without use, also after closing the browser.
 
 ## Decisions
 
@@ -23,4 +24,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer to answer Q1 and Q2 of `01-planner.md`; then the planner folds the answers into a new plan handover, followed by the plan reviewer.
+Planner folds the answers into `02-planner.md`; then a plan reviewer reviews it.
