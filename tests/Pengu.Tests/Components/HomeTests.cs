@@ -15,18 +15,17 @@ public class HomeTests : BunitContext
     #region Methods
 
     /// <summary>
-    /// The page shows that the bot is not configured when there is no token
+    /// The page shows the state of the bot
     /// </summary>
     [Fact]
     public void ShowsBotStatus()
     {
-        Services.AddOptions<DiscordOptions>();
         Services.AddSingleton<Discord.WebSocket.DiscordSocketClient>();
         Services.AddSingleton<BotStatusProvider>();
 
         var component = Render<Home>();
 
-        Assert.Equal("Not configured", component.Find("#bot-status").TextContent);
+        Assert.Equal("Disconnected", component.Find("#bot-status").TextContent);
     }
 
     #endregion // Methods

@@ -22,7 +22,6 @@ public partial class Home
     /// </summary>
     private string BotStatusText => BotStatusProvider.GetStatus() switch
                                     {
-                                        BotStatus.NotConfigured => "Not configured",
                                         BotStatus.Connecting => "Connecting",
                                         BotStatus.Connected => "Connected",
                                         _ => "Disconnected"

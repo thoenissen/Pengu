@@ -1,9 +1,11 @@
 using System.Net;
 
+using Pengu.Tests.Infrastructure.Bot;
+
 namespace Pengu.Tests.Hosting;
 
 /// <summary>
-/// Tests the web application without a configured Discord token and without a database
+/// Tests the web application as a signed-in administrator, without a database
 /// </summary>
 public class ApplicationTests : IAsyncDisposable
 {
@@ -19,17 +21,17 @@ public class ApplicationTests : IAsyncDisposable
     #region Methods
 
     /// <summary>
-    /// The start page shows that the bot is not configured
+    /// The start page shows the state of the bot
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
     public async Task StartPageShowsBotStatus()
     {
-        using (var client = _factory.CreateClient())
+        using (var client = await _factory.SignInAsync(DiscordRestClientStub.AdministratorId))
         {
             var content = await client.GetStringAsync("/", TestContext.Current.CancellationToken);
 
-            Assert.Contains("Not configured", content, StringComparison.Ordinal);
+            Assert.Contains("Disconnected", content, StringComparison.Ordinal);
         }
     }
 
@@ -40,7 +42,7 @@ public class ApplicationTests : IAsyncDisposable
     [Fact]
     public async Task UnknownPathShowsNotFoundPage()
     {
-        using (var client = _factory.CreateClient())
+        using (var client = await _factory.SignInAsync(DiscordRestClientStub.AdministratorId))
         {
             using (var response = await client.GetAsync("/unknown", TestContext.Current.CancellationToken))
             {

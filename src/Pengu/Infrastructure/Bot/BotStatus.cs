@@ -6,11 +6,6 @@ namespace Pengu.Infrastructure.Bot;
 public enum BotStatus
 {
     /// <summary>
-    /// No token is configured, so the bot does not connect
-    /// </summary>
-    NotConfigured,
-
-    /// <summary>
     /// The bot is not connected
     /// </summary>
     Disconnected,

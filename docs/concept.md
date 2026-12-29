@@ -74,8 +74,10 @@ Secrets are encrypted with ASP.NET Core Data Protection. They are never logged o
 
 - Users sign in with Discord (OAuth2, scope `identify`).
 - Access requires the **Administrator** permission on the configured server. The owner of the server has it implicitly. *Manage Server* is not enough.
-- The bot determines the permission from the roles of the member, not from data of the browser. It is checked again during a session, so a user who loses the permission loses access within five minutes, including open interactive pages.
-- Everything requires an administrator except the sign-in and sign-out, the access denied and error pages, static files and `GET /health`.
+- The bot determines the permission from the roles of the member, not from data of the browser. It is checked again during a session, so a user who loses the permission loses access within five minutes, including open interactive pages. When Discord cannot be asked, the last result counts for a few minutes; afterwards access is denied.
+- An anonymous visitor only sees the start screen of the sign-in with the logo. Every address that requires an administrator leads there.
+- A sign-in ends after 14 days without use and survives closing the browser.
+- Everything requires an administrator except the sign-in and sign-out, the access denied and error pages (including the not found page), static files and `GET /health`.
 
 ## 6. Twitch Notifications
 
@@ -136,9 +138,12 @@ The web interface can send a test message for every notification. It is marked a
 
 | Page | Content |
 |---|---|
+| Start screen | Logo; public |
 | Overview | State of the bot and of the Twitch connection, channels that are live |
 | Twitch | Notifications: add, edit, pause, delete, send a test message; last error |
 | Settings | Settings of [4.2](#42-settings-in-the-database) with a check of the Twitch credentials |
+
+The navigation bar of every page holds the button to sign in, or the user name and the button to sign out.
 
 Discord channels and roles are chosen from lists that the bot provides, never by typing an ID. The layout works on phones.
 

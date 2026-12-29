@@ -1,0 +1,152 @@
+using System.Text.Json;
+
+using Discord;
+using Discord.Net.WebSockets;
+
+namespace Pengu.Tests.Infrastructure.Bot;
+
+/// <summary>
+/// Replaces the gateway of Discord below the real client. The client becomes ready without any server.
+/// </summary>
+public sealed class DiscordGatewayStub : IWebSocketClient
+{
+    #region Methods
+
+    /// <summary>
+    /// Sends the interaction of a user who executes <c>/ping</c>
+    /// </summary>
+    /// <param name="serverId">ID of the server, or <see langword="null"/> for a direct message</param>
+    /// <param name="token">Token of the interaction</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public async Task SendPingAsync(ulong? serverId, string token)
+    {
+        // Discord.Net refuses to answer an interaction whose ID is older than three seconds.
+        var id = SnowflakeUtils.ToSnowflake(DateTimeOffset.UtcNow);
+        var user = DiscordRestClientStub.CreateUser(DiscordRestClientStub.MemberId);
+        var origin = serverId == null
+                         ? $$""" "user":{{user}} """
+                         : $$""" "guild_id":"{{serverId}}","member":{"user":{{user}},"roles":[],"joined_at":"2024-01-01T00:00:00+00:00","deaf":false,"mute":false,"flags":0} """;
+
+        await SendEventAsync("INTERACTION_CREATE",
+                             $$"""{"id":"{{id}}","application_id":"{{DiscordRestClientStub.ApplicationId}}","type":2,"token":"{{token}}","version":1,"channel_id":"700000000000000031",{{origin}},"data":{"id":"700000000000000032","name":"ping","type":1},"app_permissions":"0","entitlements":[],"authorizing_integration_owners":{},"attachment_size_limit":0}""");
+    }
+
+    /// <summary>
+    /// Sends an event
+    /// </summary>
+    /// <param name="type">Type of the event</param>
+    /// <param name="data">JSON of the event</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private Task SendEventAsync(string type, string data)
+    {
+        return SendTextAsync($$"""{"op":0,"s":1,"t":"{{type}}","d":{{data}}}""");
+    }
+
+    /// <summary>
+    /// Sends a message to the client
+    /// </summary>
+    /// <param name="text">JSON of the message</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private Task SendTextAsync(string text)
+    {
+        return TextMessage?.Invoke(text) ?? Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// Answers a message of the client
+    /// </summary>
+    /// <param name="operation">Operation of the message</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private Task AnswerAsync(int operation)
+    {
+        return operation switch
+               {
+                   1 => SendTextAsync("""{"op":11}"""),
+                   2 => SendEventAsync("READY",
+                                       $$"""{"v":10,"user":{{DiscordRestClientStub.CreateUser(DiscordRestClientStub.ApplicationId)}},"session_id":"session","resume_gateway_url":"wss://gateway.example.com","guilds":[],"private_channels":[],"relationships":[],"application":{"id":"{{DiscordRestClientStub.ApplicationId}}","flags":0} }"""),
+                   _ => Task.CompletedTask
+               };
+    }
+
+    #endregion // Methods
+
+    #region IWebSocketClient
+
+    /// <inheritdoc/>
+    public event Func<byte[], int, int, Task>? BinaryMessage
+    {
+        add
+        {
+            // The stub only sends text.
+        }
+        remove
+        {
+            // The stub only sends text.
+        }
+    }
+
+    /// <inheritdoc/>
+    public event Func<string, Task>? TextMessage;
+
+    /// <inheritdoc/>
+    public event Func<Exception, Task>? Closed
+    {
+        add
+        {
+            // The stub never closes the connection.
+        }
+        remove
+        {
+            // The stub never closes the connection.
+        }
+    }
+
+    /// <inheritdoc/>
+    public void SetHeader(string key, string value)
+    {
+    }
+
+    /// <inheritdoc/>
+    public void SetCancelToken(CancellationToken cancelToken)
+    {
+    }
+
+    /// <inheritdoc/>
+    public Task ConnectAsync(string host)
+    {
+        // The client only processes messages after this method has returned.
+        _ = Task.Run(() => SendTextAsync("""{"op":10,"d":{"heartbeat_interval":41250}}"""));
+
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
+    public Task DisconnectAsync(int closeCode = 1000)
+    {
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc/>
+    public Task SendAsync(byte[] data, int index, int count, bool isText)
+    {
+        using (var message = JsonDocument.Parse(data.AsMemory(index, count)))
+        {
+            var operation = message.RootElement.GetProperty("op").GetInt32();
+
+            _ = Task.Run(() => AnswerAsync(operation));
+        }
+
+        return Task.CompletedTask;
+    }
+
+    #endregion // IWebSocketClient
+
+    #region IDisposable
+
+    /// <inheritdoc/>
+    public void Dispose()
+    {
+    }
+
+    #endregion // IDisposable
+}

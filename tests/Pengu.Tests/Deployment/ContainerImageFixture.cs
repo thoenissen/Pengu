@@ -86,6 +86,9 @@ public sealed class ContainerImageFixture : IAsyncLifetime
 
         Container = new ContainerBuilder(Image).WithNetwork(_network)
                                                .WithEnvironment("ConnectionStrings__Database", connectionString)
+                                               .WithEnvironment("Discord__Token", "placeholder")
+                                               .WithEnvironment("Discord__ServerId", "1")
+                                               .WithEnvironment("Discord__ClientSecret", "placeholder")
                                                .WithPortBinding(HttpPort, true)
                                                .WithWaitStrategy(Wait.ForUnixContainer()
                                                                      .UntilHttpRequestIsSucceeded(request => request.ForPort(HttpPort)

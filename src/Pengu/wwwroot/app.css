@@ -15,10 +15,48 @@ main {
     padding: 1rem;
 }
 
-header a {
+nav,
+.account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+}
+
+nav {
+    justify-content: space-between;
+}
+
+.home {
     color: inherit;
     font-weight: 600;
     text-decoration: none;
+}
+
+.user-name {
+    overflow-wrap: anywhere;
+}
+
+.button {
+    padding: 0.5rem 1rem;
+    border: 0;
+    border-radius: 0.375rem;
+    background: #4752c4;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.start-screen {
+    padding-top: 10vh;
+    text-align: center;
+}
+
+.logo {
+    max-width: 60vw;
+    height: auto;
 }
 
 h1:focus {
