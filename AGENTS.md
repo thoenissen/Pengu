@@ -10,9 +10,7 @@ Pengu is a self-hosted multi-purpose Discord bot with a web interface. The bot (
 
 ## Language
 
-The repository language is English. Everything must be in English: code, identifiers, comments, documentation comments, documentation, commit messages, issues, pull requests and review comments.
-
-The only exception are the localized resources for German (`*.de.resx`).
+The repository language is English. Everything must be in English: code, identifiers, comments, documentation comments, documentation, commit messages, issues, pull requests and review comments. The same applies to everything a user sees: the web interface, commands, replies and notifications. There is no localization.
 
 ## Build, test and format
 
@@ -68,13 +66,15 @@ Issues are implemented by the squad described in [`squad/README.md`](squad/READM
 - **Gateway events**: handlers must not block the gateway. An interaction has to be answered within three seconds; defer it when the work can take longer.
 - **Intents and permissions**: request only the gateway intents and bot permissions a feature needs, and document them in [`docs/discord.md`](docs/discord.md). A privileged intent is a maintainer decision.
 - **Web interface**: pages are rendered statically on the server; enable `InteractiveServer` only for the components that need it.
-- **Configuration**: settings come from the standard ASP.NET Core configuration. The application must start without any setting: without `Discord:Token` the bot stays offline. Do not introduce new required settings.
-- **Localization**: never hard-code texts of the web interface or replies of the bot. Every resource key exists in both `en` (default) and `de`. Names and descriptions of slash commands are English.
+- **Configuration**: only the settings listed in the concept come from environment variables. Every other setting is stored in the database and edited in the web interface. Do not introduce new environment variables.
+- **Database**: PostgreSQL with Entity Framework Core. Every model change comes with a migration.
+- **Twitch**: changes arrive through EventSub webhooks. Do not poll the Twitch API to detect them.
 
 ## Security
 
 - Never commit secrets, credentials, tokens or keys. Use `dotnet user-secrets` for local development.
-- Never log the bot token or show it in the web interface.
+- Never log secrets or show them in the web interface. Secrets stored in the database are encrypted with ASP.NET Core Data Protection.
+- The web interface is reachable from the internet. Every page and endpoint requires an administrator unless the concept lists it as public.
 - Check permissions on the server for every command and page; hiding a control is not a permission check.
 - Text from users that the bot repeats must not trigger mentions: pass `AllowedMentions.None` or an explicit list.
 - The repository is public: do not add environment-specific information (host names, domains, IP addresses, server or user IDs, personal infrastructure details). Use `example.com` placeholders in documentation.

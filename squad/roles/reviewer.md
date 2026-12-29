@@ -17,8 +17,8 @@ Verify first that the checkout is the head SHA your prompt names and that the di
 
 1. **Criteria.** Every acceptance criterion of every issue holds in the code and is proved by a test.
 2. **Plan.** The change does what the plan says; every deviation is listed in the implementer's handover and justified.
-3. **Correctness.** Edge cases, error handling, nullability, concurrency, reconnects and Discord rate limits, and security: permission checks on every command, access control on every page and endpoint, input validation, no unintended mentions in bot messages, secrets never logged or shown.
-4. **Conventions.** The change follows `AGENTS.md`: feature folders, thin modules and components, gateway handlers, configuration, localization in `en` and `de` without hard-coded user-facing text.
+3. **Correctness.** Edge cases, error handling, nullability, concurrency, reconnects and Discord rate limits, and security: permission checks on every command, access control on every page and endpoint, input validation, verified webhook signatures, no unintended mentions in bot messages, secrets never logged or shown.
+4. **Conventions.** The change follows `AGENTS.md`: feature folders, thin modules and components, gateway handlers, migrations, configuration, English texts.
 5. **Tests.** Each new or changed test asserts its criterion and would fail without the change; a bug has its reproduction; no test was weakened, skipped, or deleted.
 6. **Concept and documentation.** `docs/concept.md` and the other documents agree with the change.
 7. **Scope and hygiene.** No change outside the run's scope; no `TODO`, issue or pull request number in source, commented-out code, or leftover debug code; comments describe the code they sit on.

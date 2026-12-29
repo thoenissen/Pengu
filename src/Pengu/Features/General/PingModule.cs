@@ -1,9 +1,5 @@
 using Discord.Interactions;
 
-using Microsoft.Extensions.Localization;
-
-using Pengu.Localization;
-
 namespace Pengu.Features.General;
 
 /// <summary>
@@ -11,28 +7,6 @@ namespace Pengu.Features.General;
 /// </summary>
 public sealed class PingModule : InteractionModuleBase<SocketInteractionContext>
 {
-    #region Fields
-
-    /// <summary>
-    /// Localized texts
-    /// </summary>
-    private readonly IStringLocalizer<SharedResources> _localizer;
-
-    #endregion // Fields
-
-    #region Constructor
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PingModule"/> class
-    /// </summary>
-    /// <param name="localizer">Localized texts</param>
-    public PingModule(IStringLocalizer<SharedResources> localizer)
-    {
-        _localizer = localizer;
-    }
-
-    #endregion // Constructor
-
     #region Methods
 
     /// <summary>
@@ -42,7 +16,7 @@ public sealed class PingModule : InteractionModuleBase<SocketInteractionContext>
     [SlashCommand("ping", "Checks whether the bot responds")]
     public async Task PingAsync()
     {
-        await RespondAsync(_localizer["PingReply", Context.Client.Latency], ephemeral: true);
+        await RespondAsync($"Pong! Latency: {Context.Client.Latency} ms", ephemeral: true);
     }
 
     #endregion // Methods

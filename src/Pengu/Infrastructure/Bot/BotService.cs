@@ -1,13 +1,8 @@
-using System.Globalization;
-
 using Discord;
 using Discord.Interactions;
 using Discord.WebSocket;
 
-using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
-
-using Pengu.Localization;
 
 namespace Pengu.Infrastructure.Bot;
 
@@ -39,11 +34,6 @@ public sealed class BotService : BackgroundService
     private readonly DiscordOptions _options;
 
     /// <summary>
-    /// Localized texts
-    /// </summary>
-    private readonly IStringLocalizer<SharedResources> _localizer;
-
-    /// <summary>
     /// Logger
     /// </summary>
     private readonly ILogger<BotService> _logger;
@@ -59,20 +49,17 @@ public sealed class BotService : BackgroundService
     /// <param name="interactions">Framework that executes the slash commands and components</param>
     /// <param name="serviceProvider">Provides the dependencies of the interaction modules</param>
     /// <param name="options">Settings of the connection to Discord</param>
-    /// <param name="localizer">Localized texts</param>
     /// <param name="logger">Logger</param>
     public BotService(DiscordSocketClient client,
                       InteractionService interactions,
                       IServiceProvider serviceProvider,
                       IOptions<DiscordOptions> options,
-                      IStringLocalizer<SharedResources> localizer,
                       ILogger<BotService> logger)
     {
         _client = client;
         _interactions = interactions;
         _serviceProvider = serviceProvider;
         _options = options.Value;
-        _localizer = localizer;
         _logger = logger;
     }
 
@@ -102,17 +89,12 @@ public sealed class BotService : BackgroundService
     }
 
     /// <summary>
-    /// Executes an interaction in the language of the user who triggered it
+    /// Executes an interaction
     /// </summary>
     /// <param name="interaction">Interaction received from Discord</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private async Task OnInteractionCreatedAsync(SocketInteraction interaction)
     {
-        var culture = SupportedCultures.Resolve(interaction.UserLocale);
-
-        CultureInfo.CurrentCulture = culture;
-        CultureInfo.CurrentUICulture = culture;
-
         await _interactions.ExecuteCommandAsync(new SocketInteractionContext(_client, interaction), _serviceProvider);
     }
 
@@ -132,7 +114,7 @@ public sealed class BotService : BackgroundService
 
         _logger.LogWarning("The interaction {Command} failed with {Error}: {Reason}", command?.Name, result.Error, result.ErrorReason);
 
-        var text = _localizer["CommandFailed"].Value;
+        const string text = "Something went wrong. Please try again later.";
 
         if (context.Interaction.HasResponded)
         {

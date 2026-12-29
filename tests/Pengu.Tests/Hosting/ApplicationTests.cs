@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -48,24 +47,17 @@ public class ApplicationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     /// <summary>
-    /// The start page is served in the language of the browser
+    /// The start page shows that the bot is not configured
     /// </summary>
-    /// <param name="language">Language requested by the browser</param>
-    /// <param name="expected">Expected text</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Theory]
-    [InlineData("en", "Not configured")]
-    [InlineData("de", "Nicht konfiguriert")]
-    public async Task StartPageIsLocalized(string language, string expected)
+    [Fact]
+    public async Task StartPageShowsBotStatus()
     {
         using (var client = _factory.CreateClient())
         {
-            client.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue(language));
-
             var content = await client.GetStringAsync("/", TestContext.Current.CancellationToken);
 
-            Assert.Contains($"<html lang=\"{language}\">", content, StringComparison.Ordinal);
-            Assert.Contains(expected, content, StringComparison.Ordinal);
+            Assert.Contains("Not configured", content, StringComparison.Ordinal);
         }
     }
 

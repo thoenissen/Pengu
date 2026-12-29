@@ -17,5 +17,16 @@ public partial class Home
     [Inject]
     public required BotStatusProvider BotStatusProvider { get; set; }
 
+    /// <summary>
+    /// Text that describes the state of the bot
+    /// </summary>
+    private string BotStatusText => BotStatusProvider.GetStatus() switch
+                                    {
+                                        BotStatus.NotConfigured => "Not configured",
+                                        BotStatus.Connecting => "Connecting",
+                                        BotStatus.Connected => "Connected",
+                                        _ => "Disconnected"
+                                    };
+
     #endregion // Properties
 }

@@ -15,9 +15,9 @@ Read [`../README.md`](../README.md) first.
 
 1. **Coverage.** Every acceptance criterion of every issue is met by the plan and proved by a named test. Nothing the issue asks for is dropped silently; what is out of scope is stated and reasoned.
 2. **Premise.** The plan's statements about the existing code hold: the types, files, and behavior it names exist as described. The issues the change depends on are done.
-3. **Concept.** The plan agrees with `docs/concept.md`: scope, architecture, domain rules, configuration principle. A deviation is listed among the plan's concept changes; one that changes a domain rule or what a user sees is a maintainer question.
-4. **Conventions.** The plan follows `AGENTS.md`: feature folders; Discord modules and Razor components contain no business logic; gateway event handlers do not block the gateway; no gateway intent or bot permission the issues do not need; no new required setting; secrets never logged or shown; every user-facing text in `en` and `de`.
-5. **Tests.** Each named test would fail without the change and asserts its criterion instead of only running code; a bug has a reproduction test; behavior that needs external infrastructure has an integration test.
+3. **Concept.** The plan agrees with `docs/concept.md`: scope, architecture, data model, domain rules, configuration principle. A deviation is listed among the plan's concept changes; one that changes a domain rule or what a user sees is a maintainer question.
+4. **Conventions.** The plan follows `AGENTS.md`: feature folders; Discord modules and Razor components contain no business logic; gateway event handlers do not block the gateway; no gateway intent or bot permission the issues do not need; a migration for every model change; no new environment variable; secrets encrypted and never logged or shown; every page and endpoint requires an administrator unless the concept lists it as public; every user-facing text in English.
+5. **Tests.** Each named test would fail without the change and asserts its criterion instead of only running code; a bug has a reproduction test; behavior that needs the database or a container has an integration test.
 6. **Simplicity.** No smaller change, existing helper, or existing pattern would do; the plan adds no abstraction, dependency, or setting the issues do not need.
 7. **Open questions.** Every open question is really the maintainer's ([*What reaches the maintainer*](../README.md#what-reaches-the-maintainer)), and the plan decides no such question silently.
 

@@ -20,7 +20,6 @@ public class HomeTests : BunitContext
     [Fact]
     public void ShowsBotStatus()
     {
-        Services.AddLocalization();
         Services.AddOptions<DiscordOptions>();
         Services.AddSingleton<Discord.WebSocket.DiscordSocketClient>();
         Services.AddSingleton<BotStatusProvider>();

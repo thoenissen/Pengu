@@ -16,7 +16,7 @@ The bot and the web interface run in one application.
 
 ## Documentation
 
-- [Project concept](docs/concept.md): scope, architecture and open decisions
+- [Project concept](docs/concept.md): scope, architecture and domain rules
 - [Discord application](docs/discord.md): create the bot, token, invitation
 - [Operations](docs/operations.md): container, configuration, health and updates
 
