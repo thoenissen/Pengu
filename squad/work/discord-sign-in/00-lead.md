@@ -17,6 +17,8 @@ Branch: `claude/eloquent-mendel-0tg8o4` (designated by the session). Docker is n
 
 | Decision | Reason | Source |
 |---|---|---|
+| Revision 1 of the plan addresses the blocking finding #1 and the notes #2 to #7 | The notes concern the load on Discord, untested acceptance criteria and a user who cannot switch accounts | `03-plan-reviewer.md` |
+| The pull request names the logo as the existing favicon (note #8) | The maintainer can supply another file | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -24,4 +26,4 @@ None yet.
 
 ## Next step
 
-Plan reviewer reviews `02-planner.md` and writes `03-plan-reviewer.md`.
+A fresh planner writes revision 1 as `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
