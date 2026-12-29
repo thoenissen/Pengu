@@ -24,12 +24,12 @@ public class DatabaseOptionsTests
     {
         var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => PenguEntryPoint.RunAsync(connectionString));
 
-        Assert.Contains("ConnectionStrings__Database", exception.Message, StringComparison.Ordinal);
+        Assert.Equal("The environment variable ConnectionStrings__Database is not set.", exception.Message);
     }
 
     /// <summary>
     /// The application does not start with a malformed connection string and does not reveal any part of it, because a
-    /// password with a semicolon continues as a separate setting
+    /// password with a semicolon continues as a separate setting and a host written as in a URL contains the password
     /// </summary>
     /// <param name="connectionString">Configured connection string</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -37,6 +37,9 @@ public class DatabaseOptionsTests
     [InlineData("Host=127.0.0.1;Port=1;Username=pengu;Password=ab;secretrest=1")]
     [InlineData("Host=127.0.0.1;Port=1;Username=pengu;Password=ab;secretrest")]
     [InlineData("Host=127.0.0.1;Username=pengu;Password=ab;Port=secretrest")]
+    [InlineData("Host=pengu:secretrest@database;Database=pengu")]
+    [InlineData("Host=127.0.0.1:1,pengu:secretrest@database;Database=pengu")]
+    [InlineData("Username=pengu;Password=secretrest")]
     public async Task MalformedConnectionStringIsNotRevealed(string connectionString)
     {
         var exception = await Assert.ThrowsAnyAsync<Exception>(() => PenguEntryPoint.RunAsync(connectionString));

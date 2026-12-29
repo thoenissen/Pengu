@@ -23,7 +23,7 @@ public static class DatabaseServiceCollectionExtensions
                 .Configure<IConfiguration>((options, configuration) => options.ConnectionString = configuration.GetConnectionString(DatabaseOptions.ConnectionStringName))
                 .Validate(options => string.IsNullOrWhiteSpace(options.ConnectionString) == false,
                           $"The environment variable ConnectionStrings__{DatabaseOptions.ConnectionStringName} is not set.")
-                .Validate(options => IsWellFormed(options.ConnectionString),
+                .Validate(options => string.IsNullOrWhiteSpace(options.ConnectionString) || IsWellFormed(options.ConnectionString),
                           $"The environment variable ConnectionStrings__{DatabaseOptions.ConnectionStringName} does not contain a valid PostgreSQL connection string.")
                 .ValidateOnStart();
 
@@ -43,17 +43,19 @@ public static class DatabaseServiceCollectionExtensions
     }
 
     /// <summary>
-    /// Checks whether a connection string can be parsed
+    /// Checks whether a connection can be created from a connection string, without opening it
     /// </summary>
     /// <param name="connectionString">Connection string</param>
-    /// <returns><see langword="true"/> when the connection string can be parsed</returns>
+    /// <returns><see langword="true"/> when the connection string is valid</returns>
     private static bool IsWellFormed(string? connectionString)
     {
         try
         {
-            _ = new NpgsqlConnectionStringBuilder(connectionString);
-
-            return true;
+            // The connection string builder does not check the hosts, only the connection does.
+            using (new NpgsqlConnection(connectionString))
+            {
+                return true;
+            }
         }
         catch (Exception)
         {
