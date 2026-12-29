@@ -122,6 +122,59 @@ public sealed class AdministratorServiceTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// After a failure Discord is not asked again for a few seconds, so that rejected requests cannot add up
+    /// </summary>
+    /// <param name="status">Status of the failure</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.BadGateway)]
+    public async Task FailureIsReusedForLimitedTime(HttpStatusCode status)
+    {
+        _discord.FailureStatus = status;
+
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            Assert.False(await IsAdministratorAsync());
+        }
+
+        Assert.Equal(1, CountServerRequests());
+
+        _discord.FailureStatus = null;
+        _clock.Advance(_options.FailureDuration - TimeSpan.FromSeconds(1));
+
+        Assert.False(await IsAdministratorAsync());
+        Assert.Equal(1, CountServerRequests());
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.True(await IsAdministratorAsync());
+        Assert.Equal(2, CountServerRequests());
+    }
+
+    /// <summary>
+    /// A positive result reaches its maximum age also while a failure is reused
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReusedFailureDoesNotExtendResult()
+    {
+        Assert.True(await IsAdministratorAsync());
+
+        _discord.FailureStatus = HttpStatusCode.BadGateway;
+        _clock.Advance(_options.MaximumAge - TimeSpan.FromSeconds(1));
+
+        Assert.True(await IsAdministratorAsync());
+        Assert.Equal(2, CountServerRequests());
+
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.False(await IsAdministratorAsync());
+        Assert.Equal(2, CountServerRequests());
+    }
+
+    /// <summary>
     /// Simultaneous checks of a user share one request, also when one caller stops waiting
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -187,6 +240,7 @@ public sealed class AdministratorServiceTests : IAsyncLifetime
         Assert.Equal(requestCount + 1, CountServerRequests());
 
         _discord.IsUnresponsive = false;
+        _clock.Advance(_options.FailureDuration);
 
         Assert.True(await IsAdministratorAsync());
         Assert.Equal(requestCount + 2, CountServerRequests());

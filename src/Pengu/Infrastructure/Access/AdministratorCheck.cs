@@ -21,6 +21,11 @@ public sealed class AdministratorCheck
     public long? CheckedAt { get; set; }
 
     /// <summary>
+    /// Timestamp of the failure of the last check, or <see langword="null"/> when it did not fail
+    /// </summary>
+    public long? FailedAt { get; set; }
+
+    /// <summary>
     /// Latest check, which is shared until it is completed
     /// </summary>
     public Task<bool>? Running { get; set; }

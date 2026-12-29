@@ -43,6 +43,7 @@ public static class AccessServiceCollectionExtensions
         services.AddMemoryCache();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<AdministratorService>();
+        services.AddSingleton<ClientIdService>();
         services.AddSingleton<IAuthorizationHandler, AdministratorAuthorizationHandler>();
 
         var policy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser()

@@ -9,9 +9,9 @@ namespace Pengu.Infrastructure.Access;
 /// Decides whether a user may use the web interface
 /// </summary>
 /// <remarks>
-/// Every Discord user can sign in, and the permission is checked on every request. Results are reused for a short time
-/// and simultaneous checks of a user share one request, so nobody can exhaust the rate limit of the bot. This requires a
-/// single instance of the class.
+/// Every Discord user can sign in, and the permission is checked on every request. Results and failures are reused for a
+/// short time and simultaneous checks of a user share one request, so a user cannot exhaust the rate limit of the bot or
+/// make rejected requests to Discord add up. This requires a single instance of the class.
 /// </remarks>
 public sealed class AdministratorService
 {
@@ -98,9 +98,14 @@ public sealed class AdministratorService
                                                return new AdministratorCheck();
                                            })!;
 
-            if (IsYoungerThan(check, _options.CacheDuration))
+            if (IsYoungerThan(check.CheckedAt, _options.CacheDuration))
             {
                 return check.IsAdministrator;
+            }
+
+            if (IsYoungerThan(check.FailedAt, _options.FailureDuration))
+            {
+                return IsLastResultUsable(check);
             }
 
             if (check.Running is null or { IsCompleted: true })
@@ -135,6 +140,7 @@ public sealed class AdministratorService
                 {
                     check.IsAdministrator = isAdministrator;
                     check.CheckedAt = startedAt;
+                    check.FailedAt = null;
                 }
 
                 return isAdministrator;
@@ -146,20 +152,32 @@ public sealed class AdministratorService
 
             lock (_lock)
             {
-                return check.IsAdministrator && IsYoungerThan(check, _options.MaximumAge);
+                check.FailedAt = _timeProvider.GetTimestamp();
+
+                return IsLastResultUsable(check);
             }
         }
     }
 
     /// <summary>
-    /// Checks the age of the last result
+    /// Decides without Discord. A reused failure is decided anew every time, so it never extends the maximum age.
     /// </summary>
     /// <param name="check">Entry of the user</param>
-    /// <param name="age">Age</param>
-    /// <returns><see langword="true"/> when there is a result that is younger</returns>
-    private bool IsYoungerThan(AdministratorCheck check, TimeSpan age)
+    /// <returns><see langword="true"/> when the last result is positive and not too old</returns>
+    private bool IsLastResultUsable(AdministratorCheck check)
     {
-        return check.CheckedAt is { } checkedAt && _timeProvider.GetElapsedTime(checkedAt) < age;
+        return check.IsAdministrator && IsYoungerThan(check.CheckedAt, _options.MaximumAge);
+    }
+
+    /// <summary>
+    /// Checks the age of a timestamp
+    /// </summary>
+    /// <param name="timestamp">Timestamp</param>
+    /// <param name="age">Age</param>
+    /// <returns><see langword="true"/> when there is a timestamp and it is younger</returns>
+    private bool IsYoungerThan(long? timestamp, TimeSpan age)
+    {
+        return timestamp is { } value && _timeProvider.GetElapsedTime(value) < age;
     }
 
     #endregion // Methods

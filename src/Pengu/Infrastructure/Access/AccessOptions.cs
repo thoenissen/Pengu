@@ -21,6 +21,11 @@ public sealed class AccessOptions
     public TimeSpan MaximumAge { get; set; } = TimeSpan.FromMinutes(3);
 
     /// <summary>
+    /// Time after a failed request during which Discord is not asked again
+    /// </summary>
+    public TimeSpan FailureDuration { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
     /// Time between two checks of an open connection
     /// </summary>
     public TimeSpan CheckInterval { get; set; } = TimeSpan.FromMinutes(1);

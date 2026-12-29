@@ -20,6 +20,11 @@ public sealed class SignInTests : IAsyncDisposable
     /// </summary>
     private const string CookieName = ".AspNetCore.Cookies";
 
+    /// <summary>
+    /// Endpoint of Discord that provides the client ID
+    /// </summary>
+    private const string ClientIdEndpoint = "oauth2/applications/@me";
+
     #endregion // Constants
 
     #region Fields
@@ -207,6 +212,51 @@ public sealed class SignInTests : IAsyncDisposable
     }
 
     /// <summary>
+    /// After a failure the public addresses of the sign-in do not ask Discord for the client ID again for a few seconds, so
+    /// that a visitor cannot make rejected requests add up
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task FailedClientIdIsReusedForLimitedTime()
+    {
+        var clock = new ManualTimeProvider();
+
+        _factory.Clock = clock;
+
+        using (var client = await _factory.CreateBrowserAsync())
+        {
+            _factory.Discord.FailureStatus = HttpStatusCode.Unauthorized;
+
+            // Both simultaneous and consecutive requests share the failure.
+            for (var round = 0; round < 2; round++)
+            {
+                var gate = new TaskCompletionSource();
+
+                _factory.Discord.Gate = gate.Task;
+
+                var requests = Task.WhenAll(Enumerable.Range(0, 10)
+                                                      .SelectMany(_ => new[] { AccessEndpoints.DiscordSignInPath, $"{AccessEndpoints.CallbackPath}?code=1&state=1" })
+                                                      .Select(address => GetRedirectAsync(client, address)));
+
+                await _factory.Discord.WaitForRequestAsync(request => request.Endpoint == ClientIdEndpoint);
+                await Task.Delay(TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
+
+                gate.SetResult();
+
+                Assert.All(await requests, location => Assert.Equal(AccessEndpoints.FailedSignInPath, location));
+            }
+
+            Assert.Equal(1, CountClientIdRequests());
+
+            _factory.Discord.FailureStatus = null;
+            clock.Advance(new AccessOptions().FailureDuration);
+
+            Assert.Equal("/", await PenguApplicationFactory.SignInAsync(client, DiscordRestClientStub.AdministratorId, AccessEndpoints.DiscordSignInPath));
+            Assert.Equal(2, CountClientIdRequests());
+        }
+    }
+
+    /// <summary>
     /// A sign-in that was started before a restart can be completed although the client ID was not read yet
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -217,7 +267,7 @@ public sealed class SignInTests : IAsyncDisposable
         {
             // The callback fails without a valid state, but only after the client ID was read.
             Assert.Equal(AccessEndpoints.FailedSignInPath, await GetRedirectAsync(client, $"{AccessEndpoints.CallbackPath}?code=1&state=1"));
-            Assert.Single(_factory.Discord.Requests, request => request.Endpoint == "oauth2/applications/@me");
+            Assert.Equal(1, CountClientIdRequests());
         }
     }
 
@@ -336,6 +386,15 @@ public sealed class SignInTests : IAsyncDisposable
         {
             return Uri.EscapeDataString(PenguApplicationFactory.GetState(response));
         }
+    }
+
+    /// <summary>
+    /// Counts the requests that read the client ID
+    /// </summary>
+    /// <returns>Number of requests</returns>
+    private int CountClientIdRequests()
+    {
+        return _factory.Discord.Requests.Count(request => request.Endpoint == ClientIdEndpoint);
     }
 
     #endregion // Methods

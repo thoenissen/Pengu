@@ -43,7 +43,8 @@ Everything requires an administrator of the configured server unless its endpoin
 
 - **Sign-in**: an anonymous request is redirected to the start screen, which shows the logo; the navigation bar holds the button. `DiscordAuthenticationHandler` runs the OAuth2 flow and reads the client ID with the bot token.
 - **Cookie**: it only proves who the user is. It is persistent and ends after 14 days without use; it is renewed when it is older than one hour.
-- **Permission**: `AdministratorAuthorizationHandler` asks `AdministratorService` on every request. A result is reused for one minute and simultaneous checks of a user share one request. A request to Discord takes at most ten seconds; when it fails, a positive result stays valid until it is three minutes old.
+- **Permission**: `AdministratorAuthorizationHandler` asks `AdministratorService` on every request. A result is reused for one minute and simultaneous checks of a user share one request. A request to Discord takes at most ten seconds; when it fails, a positive result stays valid until it is three minutes old, and Discord is not asked again for five seconds.
+- **Client ID**: `ClientIdService` reads it from Discord once. Simultaneous sign-ins share the request, and a failure is reused for five seconds, because the addresses of the sign-in are public.
 - **Open connections**: an interactive page uses one long WebSocket request. `AccessMonitoringMiddleware` checks the permission every minute while a request runs and aborts it when the permission is lost.
 
 The times are in `AccessOptions`. Together they keep the limit of five minutes, which `AccessOptionsTests` checks.
