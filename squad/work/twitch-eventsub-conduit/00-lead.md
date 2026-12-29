@@ -24,6 +24,7 @@ Answer to the open question of `02-planner.md`: option A. A restarted stream con
 | `02-planner.md` stands without a new handover | It already describes the option the maintainer chose | `02-planner.md`, open question |
 | The implementer takes the notes 12 to 19 of `05-plan-reviewer.md` along; 12, 13, 17 and 18 are required, for the others a short reason in the handover is enough when they are not taken | They need no other approach; 12, 13, 17 and 18 concern silent outages, a missed notification, lost events and the rule against polling | `05-plan-reviewer.md` |
 | Repair round 1 takes the blocking findings 1 to 3 and the notes 5 and 6 of `07-reviewer.md` | Note 5 is a missing test for a trigger in scope; note 6 may make CI unreliable, and its cause is unknown | `07-reviewer.md` |
+| After an event of a replaced connection was lost, the session starts anew on the connection that is already assigned, instead of connecting again as `04-planner.md` says | Internal; the plan's purpose, a session that counts as interrupted and is reconciled, is kept. The reviewer checks the implementation | `08-implementer.md` |
 
 ## Follow-up candidates
 
@@ -31,4 +32,4 @@ Answer to the open question of `02-planner.md`: option A. A restarted stream con
 
 ## Next step
 
-Repair round 1 of 3: a fresh implementer writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
+Repair round 1 is done (`08-implementer.md`). A fresh reviewer writes `09-reviewer.md`.
