@@ -95,8 +95,11 @@ Twitch pushes changes through **EventSub**. The application receives them over a
 - After the welcome message, the application assigns the session to the shard within ten seconds. When the keepalive messages stop or the connection is lost, it connects again with increasing delays and assigns the new session; the subscriptions stay with the conduit.
 - On a reconnect message, it connects to the given address and closes the old connection only after the welcome message of the new one.
 - It stores the event and processes it separately from receiving, and ignores message IDs it has already processed.
+- Only streams of the type `live` count. Reruns, premieres and watch parties are neither recorded nor announced, because the Twitch API does not list them as live.
 - `stream.online` contains neither title nor game. They are read from the Twitch API when the event is processed.
 - On startup, after every new session, after a change of the Twitch settings and once per hour, the application reconciles: it restores missing or revoked subscriptions, removes orphaned ones of its own conduit and compares the live state once. This recovers events missed during a downtime or an interruption, because Twitch does not send them again. This is a safety net, not the detection.
+- Twitch does not tell the time of an end that was missed, so the reconciliation records it as unknown.
+- When a session, a subscription or a stream was new, the reconciliation is repeated after five minutes, because the Twitch API can still answer with an earlier state.
 
 ### 6.3 Message
 
@@ -122,8 +125,8 @@ The message uses Components V2:
 | Stream starts | One message with the configured mention |
 | Title or game changes | The message is edited; no new mention |
 | Stream is running | The preview image is refreshed every ten minutes; this needs no request to the Twitch API |
-| Stream ends | The message stays and shows that the stream has ended and how long it lasted |
-| Stream restarts within ten minutes of its end | The same message continues; no new mention |
+| Stream ends | The message stays and shows that the stream has ended and how long it lasted; when the end was missed, it shows no duration |
+| Stream restarts within ten minutes of its end | The same message continues; no new mention. When the end is unknown, the ten minutes count from the last time the stream was known to be live |
 
 - A stream is announced at most once, also across restarts of the application.
 - A stream that is discovered by the reconciliation or by adding a channel is only announced when it started less than 15 minutes ago.
@@ -141,7 +144,7 @@ The web interface can send a test message for every notification. It is marked a
 | Start screen | Logo; public |
 | Overview | State of the bot and of the Twitch connection, channels that are live |
 | Twitch | Notifications: add, edit, pause, delete, send a test message; last error |
-| Settings | Settings of [4.2](#42-settings-in-the-database) with a check of the Twitch credentials |
+| Settings | Settings of [4.2](#42-settings-in-the-database) with a check of the Twitch credentials: they are checked on every save and stored in any case, and the page shows whether Twitch accepts them |
 
 The navigation bar of every page holds the button to sign in, or the user name and the button to sign out.
 
@@ -153,7 +156,7 @@ Discord channels and roles are chosen from lists that the bot provides, never by
 |---|---|
 | Setting | Key and value; secrets encrypted; also holds the ID of the Twitch conduit, which is not editable |
 | Twitch notification | Twitch user ID, login and display name, Discord channel, mention, text, paused, last error |
-| Stream | Notification, Twitch stream ID, title, game, start, end, Discord channel and message ID |
+| Stream | Notification, Twitch stream ID, title, game, start, start after the last restart, whether it is live, last time it was known to be live, end (empty while it is live and when it was missed), Discord channel and message ID |
 | Twitch event | Message ID, type, content, received and processed time; deleted after one day |
 
 Twitch channels are identified by their user ID, because the login name can change. Times are stored in UTC.
