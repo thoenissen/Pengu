@@ -18,6 +18,7 @@ Verdict: running
 |---|---|---|
 | Work on branch `claude/beautiful-volta-umtm4f` | The session designates it | session |
 | Packages listed in `01-planner.md` are named to the maintainer together with the open questions, not asked separately | They follow from the issue's scope and the concept | `01-planner.md`, Notes |
+| The four notes of the plan review are part of the implementation; no plan revision | They are small and internal: a bounded number of health check connections, more tests that run without Docker, a testable retry, complete documentation | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -25,4 +26,4 @@ None yet.
 
 ## Next step
 
-The planner folds the answers into `02-planner.md`; then a plan reviewer writes `03-plan-reviewer.md`.
+The plan is approved. The implementer writes `04-implementer.md`; then a reviewer runs.
