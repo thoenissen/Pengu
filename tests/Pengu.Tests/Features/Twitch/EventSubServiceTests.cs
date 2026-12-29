@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.WebSockets;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using Pengu.Features.Twitch;
 using Pengu.Features.Twitch.EventSub;
@@ -508,6 +509,26 @@ public class EventSubServiceTests
 
             Assert.Equal(2, application.Twitch.Sessions.Count);
             Assert.True(disabled.HasEnded);
+        }
+    }
+
+    /// <summary>
+    /// A signal that names an earlier session does not end the current one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LateSignalKeepsNewerSession()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            await application.StartConnectedAsync();
+
+            application.Factory.Services.GetRequiredService<TwitchSignals>().NotifySessionUnusable("previous");
+
+            // This is several times as long as the delay before a new session.
+            await Task.Delay(TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
+
+            Assert.False(Assert.Single(application.Twitch.Sessions).HasEnded);
         }
     }
 

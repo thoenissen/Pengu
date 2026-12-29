@@ -126,9 +126,9 @@ public class TwitchReconcilerTests
 
             await application.ReconcileAsync();
 
-            Assert.Equal(2, application.Twitch.Subscriptions.Count);
-
             await AssertIsIdleAsync(application);
+
+            Assert.Equal(2, application.Twitch.Subscriptions.Count);
         }
     }
 
