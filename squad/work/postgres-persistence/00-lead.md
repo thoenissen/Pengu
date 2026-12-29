@@ -8,7 +8,9 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+- Behavior while the database is not reachable at startup: option A. Pengu waits, retries and does not listen before the schema is complete.
+- Migrations folder and the style analyzer: option A. `Migrations/*.cs` is marked as generated code in `.editorconfig`.
+- The new packages were named to the maintainer, who raised no objection.
 
 ## Decisions
 
@@ -23,4 +25,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answers to the two open questions in `01-planner.md` (behavior before the first database connection; migrations folder as generated code). Then the planner folds them into `02-planner.md` and a plan reviewer runs.
+The planner folds the answers into `02-planner.md`; then a plan reviewer writes `03-plan-reviewer.md`.
