@@ -26,4 +26,4 @@ None yet.
 
 ## Next step
 
-The planner folds the answers into `02-planner.md`; then the plan reviewer reviews it.
+The run waits for the maintainer's answer to the open question of `02-planner.md` (restart after a missed end). Then the planner folds it in, if it is not option A, and the plan reviewer reviews the plan.
