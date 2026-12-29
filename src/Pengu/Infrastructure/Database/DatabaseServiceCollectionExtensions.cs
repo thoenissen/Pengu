@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
+using Npgsql;
+
 namespace Pengu.Infrastructure.Database;
 
 /// <summary>
@@ -21,6 +23,8 @@ public static class DatabaseServiceCollectionExtensions
                 .Configure<IConfiguration>((options, configuration) => options.ConnectionString = configuration.GetConnectionString(DatabaseOptions.ConnectionStringName))
                 .Validate(options => string.IsNullOrWhiteSpace(options.ConnectionString) == false,
                           $"The environment variable ConnectionStrings__{DatabaseOptions.ConnectionStringName} is not set.")
+                .Validate(options => IsWellFormed(options.ConnectionString),
+                          $"The environment variable ConnectionStrings__{DatabaseOptions.ConnectionStringName} does not contain a valid PostgreSQL connection string.")
                 .ValidateOnStart();
 
         // The connection string is not read from the validated options, because "dotnet ef" creates the context without one.
@@ -36,6 +40,26 @@ public static class DatabaseServiceCollectionExtensions
                 .PersistKeysToDbContext<PenguDbContext>();
 
         return services;
+    }
+
+    /// <summary>
+    /// Checks whether a connection string can be parsed
+    /// </summary>
+    /// <param name="connectionString">Connection string</param>
+    /// <returns><see langword="true"/> when the connection string can be parsed</returns>
+    private static bool IsWellFormed(string? connectionString)
+    {
+        try
+        {
+            _ = new NpgsqlConnectionStringBuilder(connectionString);
+
+            return true;
+        }
+        catch (Exception)
+        {
+            // The exception is dropped on purpose: it can quote a part of the password.
+            return false;
+        }
     }
 
     #endregion // Methods

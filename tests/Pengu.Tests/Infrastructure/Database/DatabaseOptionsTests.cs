@@ -27,5 +27,25 @@ public class DatabaseOptionsTests
         Assert.Contains("ConnectionStrings__Database", exception.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The application does not start with a malformed connection string and does not reveal any part of it, because a
+    /// password with a semicolon continues as a separate setting
+    /// </summary>
+    /// <param name="connectionString">Configured connection string</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("Host=127.0.0.1;Port=1;Username=pengu;Password=ab;secretrest=1")]
+    [InlineData("Host=127.0.0.1;Port=1;Username=pengu;Password=ab;secretrest")]
+    [InlineData("Host=127.0.0.1;Username=pengu;Password=ab;Port=secretrest")]
+    public async Task MalformedConnectionStringIsNotRevealed(string connectionString)
+    {
+        var exception = await Assert.ThrowsAnyAsync<Exception>(() => PenguEntryPoint.RunAsync(connectionString));
+
+        // The host logs the whole exception including the inner ones.
+        Assert.DoesNotContain("secretrest", exception.ToString(), StringComparison.OrdinalIgnoreCase);
+        Assert.IsType<OptionsValidationException>(exception);
+        Assert.Contains("ConnectionStrings__Database", exception.Message, StringComparison.Ordinal);
+    }
+
     #endregion // Methods
 }

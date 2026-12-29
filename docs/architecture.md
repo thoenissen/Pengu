@@ -16,7 +16,7 @@ One process hosts the bot and the web interface, so both share services and stat
 
 ## Startup and database
 
-1. The configuration is validated. Without a connection string the application stops.
+1. The configuration is validated. Without a valid connection string the application stops; the message never quotes it, because it contains the password.
 2. `DatabaseMigrationService` applies the pending migrations. It waits while the database is not reachable, and stops the application on failures that waiting does not fix.
 3. The other hosted services start: the bot and the web server. They can rely on a complete schema.
 

@@ -17,7 +17,7 @@ public sealed class DatabaseOptions
     #region Properties
 
     /// <summary>
-    /// PostgreSQL connection string; the application does not start when it is empty
+    /// PostgreSQL connection string; the application does not start when it is empty or malformed
     /// </summary>
     public string? ConnectionString { get; set; }
 
