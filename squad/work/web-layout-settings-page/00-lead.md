@@ -20,8 +20,8 @@ None.
 
 ## Follow-up candidates
 
-None.
+- The settings page offers no way to remove stored Twitch credentials (`01-planner.md`); undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answers to the two open questions in `01-planner.md`; then the planner folds them into `02-planner.md`.
