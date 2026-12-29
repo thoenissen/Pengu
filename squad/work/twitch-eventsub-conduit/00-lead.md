@@ -22,4 +22,4 @@ None yet.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+The run waits for the maintainer's answers to the three open questions of `01-planner.md`. For question 1 the lead offered an additional option: the maintainer creates the app access token and saves it as a network secret for `api.twitch.tv`, which works in the running session; the client ID is not a secret. Afterwards the planner folds the answers into `02-planner.md`.
