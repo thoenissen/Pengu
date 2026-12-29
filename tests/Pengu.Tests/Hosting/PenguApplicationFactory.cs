@@ -15,6 +15,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
+using Npgsql;
+
 using Pengu.Features.Twitch;
 using Pengu.Features.Twitch.EventSub;
 using Pengu.Infrastructure.Access;
@@ -365,6 +367,16 @@ public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
                                                                                           });
                                           }
                                       });
+    }
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+
+        // Every database has connection pools of its own, which would keep their connections for minutes after the test.
+        // The server allows only 100 connections.
+        NpgsqlConnection.ClearAllPools();
     }
 
     #endregion // WebApplicationFactory
