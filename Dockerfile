@@ -16,7 +16,7 @@ RUN dotnet publish src/Pengu/Pengu.csproj \
     --output /app \
     -p:UseAppHost=false
 
-# The "extra" variant contains ICU and tzdata, which localization and time zone support require.
+# The "extra" variant contains ICU and tzdata, which culture-aware formatting and time zone support require.
 FROM mcr.microsoft.com/dotnet/aspnet:11.0-resolute-chiseled-extra@sha256:62902a8f21a98ade71a906ba685357939da9c385528ca7b36a3708f04e676e7f AS final
 
 ARG VERSION=dev

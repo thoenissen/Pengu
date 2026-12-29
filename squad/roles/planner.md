@@ -16,8 +16,8 @@ Read [`../README.md`](../README.md) first.
 1. State the goal of each issue in terms of what changes for the user, and map every acceptance criterion to the part of the plan that meets it and the test that proves it.
 2. Check the issue against the concept and the current code. A criterion that already holds, contradicts the concept, or depends on an issue that is not done yet goes under `Open questions` when the maintainer has to decide it, and under `Notes` otherwise.
 3. Design the change along the existing structure: feature folders, existing services and patterns, thin Discord modules and Razor components that delegate to the services of their feature. Prefer the smallest change that meets every criterion. When two approaches differ only internally, pick one and give the reason; when they differ in what a user sees, ask.
-4. Name the tests: for each criterion the test that proves it, with its project, class, and what it asserts; integration tests where the behavior needs external infrastructure such as a container. For a bug, the reproduction test comes first.
-5. List everything besides code: new or changed slash commands, gateway intents and bot permissions, resource keys in `en` and `de`, configuration keys, changes to `docs/concept.md` where the plan deviates from or extends it, and other documentation.
+4. Name the tests: for each criterion the test that proves it, with its project, class, and what it asserts; integration tests where the behavior needs the database or a container. For a bug, the reproduction test comes first.
+5. List everything besides code: new or changed slash commands, gateway intents and bot permissions, migrations, settings, changes to `docs/concept.md` where the plan deviates from or extends it, and other documentation.
 6. Collect the open questions: only what [*What reaches the maintainer*](../README.md#what-reaches-the-maintainer) lists. Each question gives the options, what each means for the user, and your recommendation.
 
 In a revision, write a new handover that holds the whole plan, not a diff, and list under `Revision` how each blocking finding or answer was addressed.
@@ -50,8 +50,8 @@ Verdict: plan ready | open questions | blocked
 ## Discord surface
 <commands, events, gateway intents and bot permissions to add or change; or _None._>
 
-## Localization and configuration
-<new resource keys in en and de, new configuration keys and their defaults; or _None._>
+## Data and configuration
+<entity and schema changes, migration name, new settings stored in the database and their defaults; or _None._>
 
 ## Concept and documentation
 <sections of docs/concept.md and other documents to change, and how; or _None._>

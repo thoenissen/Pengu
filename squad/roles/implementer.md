@@ -15,7 +15,7 @@ Read [`../README.md`](../README.md) first.
 
 1. Write the tests the plan names first. For a bug, write the reproduction test and see it fail before you change production code.
 2. Implement the change along the plan and the conventions of `AGENTS.md`.
-3. Add everything besides code the plan lists: resource keys in `en` and `de`, the changes to `docs/concept.md` and other documentation.
+3. Add everything besides code the plan lists: the migration, the changes to `docs/concept.md` and other documentation.
 4. For every member you change, make its documentation comment and inline comments describe the new code.
 5. Finish with a clean tree:
    - `dotnet tool run reihitsu-format --force -- <changed paths>`
@@ -25,7 +25,7 @@ Read [`../README.md`](../README.md) first.
 
 ## When the plan does not work
 
-Take a small internal deviation, such as another file or helper name, and list it under `Deviations from the plan`. A deviation that changes the approach, the Discord surface, the scope, or what a user sees: stop with the verdict `plan deviation`, stating what you found and the options; the lead decides or asks the maintainer.
+Take a small internal deviation, such as another file or helper name, and list it under `Deviations from the plan`. A deviation that changes the approach, the data model, the Discord surface, the scope, or what a user sees: stop with the verdict `plan deviation`, stating what you found and the options; the lead decides or asks the maintainer.
 
 ## Repair round
 

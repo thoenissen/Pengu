@@ -1,6 +1,6 @@
 # Pengu – Project Concept
 
-This document is the single source of truth for the scope and architecture of Pengu. GitHub issues reference the sections below. It is a first draft: the features are not defined yet, see [Open Decisions](#6-open-decisions).
+This document is the single source of truth for the scope, architecture and domain rules of Pengu. GitHub issues reference the sections below. It describes the target state; [architecture.md](architecture.md) describes the current code.
 
 ## Table of Contents
 
@@ -8,42 +8,151 @@ This document is the single source of truth for the scope and architecture of Pe
 2. [Fixed Constraints](#2-fixed-constraints)
 3. [Architecture](#3-architecture)
 4. [Configuration](#4-configuration)
-5. [Repository, CI/CD and Development Workflow](#5-repository-cicd-and-development-workflow)
-6. [Open Decisions](#6-open-decisions)
+5. [Access](#5-access)
+6. [Twitch Notifications](#6-twitch-notifications)
+7. [Web Interface](#7-web-interface)
+8. [Data Model](#8-data-model)
+9. [Repository, CI/CD and Development Workflow](#9-repository-cicd-and-development-workflow)
 
 ---
 
 ## 1. Vision
 
-Pengu is a self-hosted Discord bot that covers several purposes in one bot, together with a web interface.
+Pengu is a self-hosted Discord bot that covers several purposes for **one Discord server**. Everything is configured in its web interface.
+
+The first feature announces Twitch channels that go live.
 
 ## 2. Fixed Constraints
 
 | Area | Decision |
 |---|---|
 | Runtime | .NET 11 |
-| Bot | Discord.Net, slash commands |
+| Bot | Discord.Net, slash commands, messages with Components V2 |
 | Web interface | Blazor Web App |
 | Structure | One application for the bot and the web interface |
-| Hosting | Docker; TLS is terminated by a reverse proxy |
+| Database | PostgreSQL with Entity Framework Core |
+| Discord servers | Exactly one per installation |
+| Hosting | Docker; publicly reachable, TLS is terminated by a reverse proxy |
 | Code style | `Reihitsu.Analyzer` (warnings as errors) and `reihitsu-format` (`Reihitsu.Cli`) |
-| Code language | **English only**: code, comments, commit messages, documentation, issues |
-| UI languages | English (default) and German |
+| Language | **English only**: code, documentation, issues, web interface, commands and notifications. No localization. |
 | License | MIT |
 
 ## 3. Architecture
 
-One ASP.NET Core process hosts the bot as a background service and the web interface. This keeps deployment to a single container and lets both use the same services without an API between them. Consequently there is exactly one instance; running several instances with the same token is not supported.
+One ASP.NET Core process hosts the bot as a background service, the web interface and the webhook endpoint for Twitch. This keeps deployment to a single container and lets all parts use the same services without an API between them. Consequently there is exactly one instance.
 
-Blazor uses server rendering with optional server interactivity, because the web interface works directly with the services of the process. The code structure is described in [architecture.md](architecture.md).
+Blazor uses server rendering with optional server interactivity, because the web interface works directly with the services of the process.
+
+Database migrations run automatically on startup. The Data Protection keys are stored in the database, so sign-ins and encrypted settings survive a new container.
+
+The bot only serves the configured server: slash commands are registered for that server, and events and interactions of other servers are ignored.
 
 ## 4. Configuration
 
-The only setting is the bot token (`Discord:Token`). It is optional: without it, the application starts and the bot stays offline.
+### 4.1 Environment variables
 
-The bot uses the unprivileged `Guilds` gateway intent only. Features that need more document it in [discord.md](discord.md).
+Only what the application needs before an administrator can sign in comes from environment variables. All of them are required; the application stops on startup with a message that names every missing one.
 
-## 5. Repository, CI/CD and Development Workflow
+| Variable | Purpose |
+|---|---|
+| `ConnectionStrings__Database` | PostgreSQL connection string |
+| `Discord__Token` | Token of the bot |
+| `Discord__ServerId` | ID of the Discord server |
+| `Discord__ClientSecret` | OAuth2 client secret for the sign-in; the client ID is read from Discord with the bot token |
+
+### 4.2 Settings in the database
+
+Every other setting is stored in the database, edited in the web interface and applied without a restart:
+
+| Setting | Purpose |
+|---|---|
+| Public base URL | Address at which Twitch reaches the webhook endpoint; HTTPS on port 443, prefilled with the address the administrator uses |
+| Twitch client ID and client secret | Credentials of the Twitch application |
+
+Secrets are encrypted with ASP.NET Core Data Protection. They are never logged or shown; the web interface only shows whether one is set. The webhook secret is generated by the application.
+
+## 5. Access
+
+- Users sign in with Discord (OAuth2, scope `identify`).
+- Access requires the **Administrator** permission on the configured server. The owner of the server has it implicitly. *Manage Server* is not enough.
+- The bot determines the permission from the roles of the member, not from data of the browser. It is checked again during a session, so a user who loses the permission loses access within five minutes, including open interactive pages.
+- Everything requires an administrator except the sign-in and sign-out, the access denied and error pages, static files, `GET /health` and the Twitch webhook endpoint.
+
+## 6. Twitch Notifications
+
+### 6.1 Notification
+
+An administrator adds Twitch channels. For each channel they choose the Discord channel, the mention (none, one role or `@everyone`) and the text of the announcement with the placeholders `{streamer}`, `{title}`, `{game}` and `{url}`. A notification can be paused. A Twitch channel is configured at most once.
+
+### 6.2 Detecting changes
+
+Twitch pushes changes through **EventSub webhooks**. The application does not poll for them.
+
+- For every active notification it subscribes to `stream.online`, `stream.offline` and `channel.update` with an app access token. None of them requires the streamer to authorize the application.
+- Subscriptions are created and deleted together with the notifications.
+- The endpoint `POST /webhooks/twitch` answers the verification challenge and verifies the HMAC signature of every message. It rejects messages with a wrong signature and messages older than ten minutes, and ignores message IDs it has already processed.
+- It stores the event and answers immediately; the event is processed afterwards, because Twitch revokes subscriptions whose endpoint answers too slowly.
+- `stream.online` contains neither title nor game. They are read from the Twitch API when the event is processed.
+- On startup, after a change of the Twitch settings and once per hour, the application reconciles: it restores missing or revoked subscriptions, removes orphaned ones and compares the live state once, to recover events missed during a downtime. This is a safety net, not the detection.
+
+### 6.3 Message
+
+The message uses Components V2:
+
+```
+@everyone Arcanum_LP is now live on Twitch!
+┃ <title of the stream>                 [box art of the game]
+┃ Playing: <game>
+┃ [ preview image of the stream ]
+┃ Live since <timestamp>
+┃ [ Watch on Twitch ]
+```
+
+- Times are Discord timestamps, which every client shows in its own time zone.
+- Only the configured mention may notify somebody. Titles and names never trigger a mention.
+- The preview image gets a changing query parameter, because Discord caches images by address.
+
+### 6.4 Life cycle
+
+| Event | Reaction |
+|---|---|
+| Stream starts | One message with the configured mention |
+| Title or game changes | The message is edited; no new mention |
+| Stream is running | The preview image is refreshed every ten minutes; this needs no request to the Twitch API |
+| Stream ends | The message stays and shows that the stream has ended and how long it lasted |
+| Stream restarts within ten minutes of its end | The same message continues; no new mention |
+
+- A stream is announced at most once, also across restarts of the application.
+- A stream that is discovered by the reconciliation or by adding a channel is only announced when it started less than 15 minutes ago.
+- When a message was deleted in Discord, it is not sent again.
+- When a message cannot be sent, for example because of missing permissions, the web interface shows the error at the notification.
+
+### 6.5 Test message
+
+The web interface can send a test message for every notification. It is marked as a test and mentions nobody.
+
+## 7. Web Interface
+
+| Page | Content |
+|---|---|
+| Overview | State of the bot and of the Twitch connection, channels that are live |
+| Twitch | Notifications: add, edit, pause, delete, send a test message; last error |
+| Settings | Settings of [4.2](#42-settings-in-the-database) with a check of the Twitch credentials |
+
+Discord channels and roles are chosen from lists that the bot provides, never by typing an ID. The layout works on phones.
+
+## 8. Data Model
+
+| Entity | Content |
+|---|---|
+| Setting | Key and value; secrets encrypted |
+| Twitch notification | Twitch user ID, login and display name, Discord channel, mention, text, paused, last error |
+| Stream | Notification, Twitch stream ID, title, game, start, end, Discord channel and message ID |
+| Twitch event | Message ID, type, content, received and processed time; deleted after one day |
+
+Twitch channels are identified by their user ID, because the login name can change. Times are stored in UTC.
+
+## 9. Repository, CI/CD and Development Workflow
 
 - Issues are implemented by the squad ([`squad/README.md`](../squad/README.md)) in agent sessions: branch, pull request, green CI, merge to `main`.
 - `ci.yml` checks the formatting, builds with warnings as errors and runs the unit, integration and script tests.
@@ -51,10 +160,3 @@ The bot uses the unprivileged `Guilds` gateway intent only. Features that need m
 - `codeql.yml` analyzes the code on pull requests, on `main` and weekly.
 - Dependabot updates NuGet packages, GitHub Actions and Docker images weekly. GitHub Actions are pinned to commit SHAs, base images to digests.
 - Integration tests need Docker and carry the trait `Category=Integration`.
-
-## 6. Open Decisions
-
-- **Features**: which purposes the bot covers, and in which order.
-- **Audience**: one Discord server or several.
-- **Database**: whether features need persistence, and which database. Until then, nothing is stored; the Data Protection keys do not survive a new container either.
-- **Sign-in**: who may use the web interface and how they sign in, for example with Discord. Until then, the web interface is public and must not show or change anything sensitive.

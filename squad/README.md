@@ -67,7 +67,7 @@ The lead asks the maintainer, in the chat:
 - the open questions of the plan: a domain rule, behavior or text a user sees, scope beyond the issue, a deviation from `docs/concept.md`, a new dependency, a new privileged gateway intent or bot permission;
 - a plan that still fails its review after two revisions, and a change that still has blocking findings after three repair rounds;
 - a role that is blocked;
-- anything that would break a rule of `AGENTS.md`, such as a new required setting or a suppressed warning;
+- anything that would break a rule of `AGENTS.md`, such as a new environment variable or a suppressed warning;
 - the follow-up candidates, once, before the pull request is opened.
 
 Every other question is internal: the lead decides it, records it under `Decisions` in `00-lead.md`, and continues.
