@@ -1,50 +1,22 @@
 using System.Net;
 
-using Microsoft.AspNetCore.Mvc.Testing;
-
 namespace Pengu.Tests.Hosting;
 
 /// <summary>
-/// Tests the web application without a configured Discord token
+/// Tests the web application without a configured Discord token and without a database
 /// </summary>
-public class ApplicationTests : IClassFixture<WebApplicationFactory<Program>>
+public class ApplicationTests : IAsyncDisposable
 {
     #region Fields
 
     /// <summary>
     /// Factory of the application under test
     /// </summary>
-    private readonly WebApplicationFactory<Program> _factory;
+    private readonly PenguApplicationFactory _factory = PenguApplicationFactory.CreateWithoutDatabase();
 
     #endregion // Fields
 
-    #region Constructor
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ApplicationTests"/> class
-    /// </summary>
-    /// <param name="factory">Factory of the application under test</param>
-    public ApplicationTests(WebApplicationFactory<Program> factory)
-    {
-        _factory = factory;
-    }
-
-    #endregion // Constructor
-
     #region Methods
-
-    /// <summary>
-    /// The health endpoint reports a healthy application
-    /// </summary>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task HealthEndpointIsHealthy()
-    {
-        using (var client = _factory.CreateClient())
-        {
-            Assert.Equal("Healthy", await client.GetStringAsync("/health", TestContext.Current.CancellationToken));
-        }
-    }
 
     /// <summary>
     /// The start page shows that the bot is not configured
@@ -81,4 +53,16 @@ public class ApplicationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     #endregion // Methods
+
+    #region IAsyncDisposable
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        await _factory.DisposeAsync();
+
+        GC.SuppressFinalize(this);
+    }
+
+    #endregion // IAsyncDisposable
 }

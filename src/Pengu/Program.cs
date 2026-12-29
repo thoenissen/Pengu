@@ -1,5 +1,6 @@
 using Pengu.Components;
 using Pengu.Infrastructure.Bot;
+using Pengu.Infrastructure.Database;
 using Pengu.Infrastructure.Health;
 using Pengu.Infrastructure.Hosting;
 
@@ -7,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddPenguLogging();
 builder.Services.AddPenguForwardedHeaders();
+builder.Services.AddPenguDatabase();
 builder.Services.AddPenguHealthChecks();
 builder.Services.AddPenguBot();
 builder.Services.AddRazorComponents()

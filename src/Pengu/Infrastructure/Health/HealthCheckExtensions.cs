@@ -1,5 +1,7 @@
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 
+using Pengu.Infrastructure.Database;
+
 namespace Pengu.Infrastructure.Health;
 
 /// <summary>
@@ -19,14 +21,15 @@ public static class HealthCheckExtensions
     #region Methods
 
     /// <summary>
-    /// Registers the liveness check
+    /// Registers the checks of the application and its database
     /// </summary>
     /// <param name="services">Service collection</param>
     /// <returns>The service collection</returns>
     public static IServiceCollection AddPenguHealthChecks(this IServiceCollection services)
     {
         services.AddHealthChecks()
-                .AddCheck("self", () => HealthCheckResult.Healthy());
+                .AddCheck("self", () => HealthCheckResult.Healthy())
+                .AddCheck<DatabaseHealthCheck>("database");
 
         return services;
     }

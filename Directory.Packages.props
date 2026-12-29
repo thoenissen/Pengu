@@ -9,6 +9,14 @@
     <PackageVersion Include="Reihitsu.Analyzer" Version="1.7.0" />
   </ItemGroup>
 
+  <ItemGroup Label="Database">
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
+    <!-- Not referenced directly: pins the version that Npgsql brings along to the one of the other EF Core packages. -->
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="11.0.0" />
+  </ItemGroup>
+
   <ItemGroup Label="Discord">
     <PackageVersion Include="Discord.Net.Interactions" Version="3.20.2" />
     <PackageVersion Include="Discord.Net.WebSocket" Version="3.20.2" />
@@ -20,6 +28,7 @@
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="Testcontainers" Version="4.17.0" />
+    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.4" />
   </ItemGroup>
