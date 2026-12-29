@@ -27,4 +27,4 @@ None yet.
 
 ## Next step
 
-Repair round 2: the implementer writes `08-implementer.md` for finding 2 of `07-reviewer.md`; then a fresh reviewer writes `09-reviewer.md`.
+Repair round 3 (the last one): the implementer writes `10-implementer.md` for finding 3 of `09-reviewer.md`; then a fresh reviewer writes `11-reviewer.md`. Blocking findings after that go to the maintainer.
