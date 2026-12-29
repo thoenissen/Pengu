@@ -16,13 +16,16 @@ public class DatabaseMigrationServiceTests
     /// <summary>
     /// The start waits after a refused connection until the application is stopped
     /// </summary>
+    /// <param name="connectionString">Connection string whose hosts all refuse the connection</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task RefusedConnectionKeepsStartWaiting()
+    [Theory]
+    [InlineData(PenguApplicationFactory.UnreachableConnectionString)]
+    [InlineData("Host=127.0.0.1:1,127.0.0.1:2;Database=pengu;Username=pengu")]
+    public async Task RefusedConnectionKeepsStartWaiting(string connectionString)
     {
         var services = new ServiceCollection();
 
-        services.AddDbContext<PenguDbContext>(options => options.UseNpgsql(PenguApplicationFactory.UnreachableConnectionString));
+        services.AddDbContext<PenguDbContext>(options => options.UseNpgsql(connectionString));
 
         await using (var serviceProvider = services.BuildServiceProvider())
         {

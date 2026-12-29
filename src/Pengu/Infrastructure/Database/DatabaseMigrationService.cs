@@ -73,7 +73,15 @@ public sealed class DatabaseMigrationService : IHostedLifecycleService
     {
         await using (var scope = _scopeFactory.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<PenguDbContext>().Database.MigrateAsync(cancellationToken);
+            var database = scope.ServiceProvider.GetRequiredService<PenguDbContext>().Database;
+
+            // With several hosts, the driver remembers the unreachable ones and would fail the next attempt without trying them.
+            database.SetConnectionString(new NpgsqlConnectionStringBuilder(database.GetConnectionString())
+                                         {
+                                             HostRecheckSeconds = 0
+                                         }.ConnectionString);
+
+            await database.MigrateAsync(cancellationToken);
         }
     }
 
