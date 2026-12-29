@@ -15,7 +15,7 @@ partial class PenguDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229180707_AddDataProtectionKeys";
+    public override string LastMigrationId => "20261229204746_AddSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -43,6 +43,20 @@ partial class PenguDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("DataProtectionKeys");
+            });
+
+        modelBuilder.Entity("Pengu.Infrastructure.Database.Setting", b =>
+            {
+                b.Property<string>("Key")
+                    .HasColumnType("text");
+
+                b.Property<string>("Value")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.HasKey("Key");
+
+                b.ToTable("Settings");
             });
 #pragma warning restore 612, 618
     }
