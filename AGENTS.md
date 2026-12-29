@@ -68,7 +68,7 @@ Issues are implemented by the squad described in [`squad/README.md`](squad/READM
 - **Web interface**: pages are rendered statically on the server; enable `InteractiveServer` only for the components that need it.
 - **Configuration**: only the settings listed in the concept come from environment variables. Every other setting is stored in the database and edited in the web interface. Do not introduce new environment variables.
 - **Database**: PostgreSQL with Entity Framework Core. Every model change comes with a migration.
-- **Twitch**: changes arrive through EventSub webhooks. Do not poll the Twitch API to detect them.
+- **Twitch**: changes arrive through an EventSub conduit over an outgoing WebSocket connection. Do not poll the Twitch API to detect them.
 
 ## Security
 
