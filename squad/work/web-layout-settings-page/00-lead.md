@@ -19,6 +19,7 @@ Branch: `claude/hopeful-lamport-na04j2`, designated by the session.
 | Decision | Reason | Source |
 |---|---|---|
 | Accept `TwitchSettingsErrors` returned by `SaveAsync` in place of `[Required]` on the page | Keeps the rule in the service, as `AGENTS.md` asks for thin components | `03-plan-reviewer.md` note 1, `04-implementer.md` |
+| Do not route the note on the missing `aria-invalid` of the secret field | Optional; the message is visible, and a repair would need another review | `05-reviewer.md` #1 |
 
 ## Follow-up candidates
 
@@ -26,4 +27,4 @@ Branch: `claude/hopeful-lamport-na04j2`, designated by the session.
 
 ## Next step
 
-Reviewer reviews the change and writes `05-reviewer.md`.
+Review passed. Waiting for the maintainer's decision on the follow-up candidate; then delete this directory and open the pull request.
