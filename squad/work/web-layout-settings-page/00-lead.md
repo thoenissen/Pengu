@@ -25,4 +25,4 @@ Branch: `claude/hopeful-lamport-na04j2`, designated by the session.
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`; then the plan review writes `03-plan-reviewer.md`.
+Implementer implements `02-planner.md`, approved in `03-plan-reviewer.md`, and writes `04-implementer.md`.
