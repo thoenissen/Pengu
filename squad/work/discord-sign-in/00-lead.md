@@ -23,4 +23,4 @@ None yet.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer to answer Q1 and Q2 of `01-planner.md`; then the planner folds the answers into a new plan handover, followed by the plan reviewer.
