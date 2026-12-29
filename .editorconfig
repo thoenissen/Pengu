@@ -95,3 +95,8 @@ csharp_style_expression_bodied_indexers = true:silent
 csharp_style_expression_bodied_accessors = true:silent
 csharp_style_expression_bodied_lambdas = when_on_single_line:error
 csharp_style_expression_bodied_local_functions = when_on_single_line:error
+
+# dotnet ef generates the migrations without the documentation comments, regions and names the analyzer requires.
+# reihitsu-format ignores this setting, so new migrations still have to be formatted.
+[src/Pengu/Infrastructure/Database/Migrations/*.cs]
+generated_code = true

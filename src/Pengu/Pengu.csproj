@@ -10,6 +10,9 @@
   <ItemGroup>
     <PackageReference Include="Discord.Net.Interactions" />
     <PackageReference Include="Discord.Net.WebSocket" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>
 
 </Project>

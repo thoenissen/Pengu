@@ -10,8 +10,19 @@ One process hosts the bot and the web interface, so both share services and stat
 |---|---|
 | `Features/<Feature>` | Interaction modules, pages and services of one feature |
 | `Infrastructure/Bot` | Connection to Discord: client, command registration, execution of interactions, bot state |
+| `Infrastructure/Database` | Database context, migrations and their execution on startup, database health check |
 | `Infrastructure/Health`, `Infrastructure/Hosting` | Health endpoint, logging, forwarded headers |
 | `Components` | Root component, layout and general pages of the web interface |
+
+## Startup and database
+
+1. The configuration is validated. Without a valid connection string the application stops; the message never quotes it, because it contains the password.
+2. `DatabaseMigrationService` applies the pending migrations. It waits while the database is not reachable, and stops the application on failures that waiting does not fix.
+3. The other hosted services start: the bot and the web server. They can rely on a complete schema.
+
+`PenguDbContext` also stores the Data Protection keys, so a new container can still decrypt what an earlier one encrypted. The keys themselves are not encrypted.
+
+`DatabaseHealthCheck` opens its own connection outside the pool. The health endpoint is public, so simultaneous requests share one check.
 
 ## Bot
 

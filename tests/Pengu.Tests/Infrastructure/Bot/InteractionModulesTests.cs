@@ -1,10 +1,10 @@
 using Discord.Interactions;
 using Discord.WebSocket;
 
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 using Pengu.Infrastructure.Bot;
+using Pengu.Tests.Hosting;
 
 namespace Pengu.Tests.Infrastructure.Bot;
 
@@ -22,7 +22,7 @@ public class InteractionModulesTests
     [Fact]
     public async Task ModulesProvideCommands()
     {
-        await using (var factory = new WebApplicationFactory<Program>())
+        await using (var factory = PenguApplicationFactory.CreateWithoutDatabase())
         {
             var interactions = factory.Services.GetRequiredService<InteractionService>();
 
