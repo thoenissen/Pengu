@@ -1,11 +1,12 @@
 using Microsoft.AspNetCore.Components;
 
+using Pengu.Features.Twitch;
 using Pengu.Infrastructure.Bot;
 
 namespace Pengu.Components.Pages;
 
 /// <summary>
-/// Overview page with the state of the bot
+/// Overview page with the state of the bot and of the connection to Twitch
 /// </summary>
 public partial class Home
 {
@@ -18,6 +19,12 @@ public partial class Home
     public required BotStatusProvider BotStatusProvider { get; set; }
 
     /// <summary>
+    /// Provides the state of the connection to Twitch
+    /// </summary>
+    [Inject]
+    public required TwitchConnection TwitchConnection { get; set; }
+
+    /// <summary>
     /// Text that describes the state of the bot
     /// </summary>
     private string BotStatusText => BotStatusProvider.GetStatus() switch
@@ -26,6 +33,18 @@ public partial class Home
                                         BotStatus.Connected => "Connected",
                                         _ => "Disconnected"
                                     };
+
+    /// <summary>
+    /// Text that describes the state of the connection to Twitch
+    /// </summary>
+    private string TwitchStatusText => TwitchConnection.Status switch
+                                       {
+                                           TwitchConnectionStatus.NotConfigured => "Not configured",
+                                           TwitchConnectionStatus.CredentialsRejected => "Credentials rejected",
+                                           TwitchConnectionStatus.Connecting => "Connecting",
+                                           TwitchConnectionStatus.Connected => "Connected",
+                                           _ => "Disconnected"
+                                       };
 
     #endregion // Properties
 }

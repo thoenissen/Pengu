@@ -1,5 +1,10 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Security.Cryptography;
+
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+
+using Npgsql;
 
 using Pengu.Infrastructure.Database;
 
@@ -9,7 +14,8 @@ namespace Pengu.Features.Twitch;
 /// Reads and saves the credentials of the Twitch application
 /// </summary>
 /// <remarks>
-/// Every call reads the database, so saved settings apply without a restart.
+/// Every call reads the database, so saved settings apply without a restart. A stored client secret that cannot be decrypted
+/// counts as not set.
 /// </remarks>
 public sealed class TwitchSettingsService
 {
@@ -39,6 +45,16 @@ public sealed class TwitchSettingsService
     /// </summary>
     private readonly IDataProtector _protector;
 
+    /// <summary>
+    /// Announces saved settings
+    /// </summary>
+    private readonly TwitchSignals _signals;
+
+    /// <summary>
+    /// Logger
+    /// </summary>
+    private readonly ILogger<TwitchSettingsService> _logger;
+
     #endregion // Fields
 
     #region Constructor
@@ -48,9 +64,13 @@ public sealed class TwitchSettingsService
     /// </summary>
     /// <param name="context">Database</param>
     /// <param name="dataProtectionProvider">Creates the protector of the client secret</param>
-    public TwitchSettingsService(PenguDbContext context, IDataProtectionProvider dataProtectionProvider)
+    /// <param name="signals">Announces saved settings</param>
+    /// <param name="logger">Logger</param>
+    public TwitchSettingsService(PenguDbContext context, IDataProtectionProvider dataProtectionProvider, TwitchSignals signals, ILogger<TwitchSettingsService> logger)
     {
         _context = context;
+        _signals = signals;
+        _logger = logger;
 
         // The key is a part of the purpose, so an encrypted value cannot be moved to another setting.
         _protector = dataProtectionProvider.CreateProtector("Pengu.Settings", ClientSecretKey);
@@ -61,7 +81,7 @@ public sealed class TwitchSettingsService
     #region Methods
 
     /// <summary>
-    /// Reads the settings without decrypting the client secret
+    /// Reads the settings without revealing the client secret
     /// </summary>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>Settings that may be shown</returns>
@@ -72,7 +92,7 @@ public sealed class TwitchSettingsService
         return new TwitchSettingsStatus
                {
                    ClientId = values.GetValueOrDefault(ClientIdKey),
-                   IsClientSecretSet = values.ContainsKey(ClientSecretKey)
+                   IsClientSecretSet = TryUnprotect(values.GetValueOrDefault(ClientSecretKey), out _)
                };
     }
 
@@ -86,7 +106,7 @@ public sealed class TwitchSettingsService
         var values = await ReadValuesAsync(cancellationToken);
 
         if (values.TryGetValue(ClientIdKey, out var clientId) == false
-            || values.TryGetValue(ClientSecretKey, out var protectedClientSecret) == false)
+            || TryUnprotect(values.GetValueOrDefault(ClientSecretKey), out var clientSecret) == false)
         {
             return null;
         }
@@ -94,7 +114,7 @@ public sealed class TwitchSettingsService
         return new TwitchCredentials
                {
                    ClientId = clientId,
-                   ClientSecret = _protector.Unprotect(protectedClientSecret)
+                   ClientSecret = clientSecret
                };
     }
 
@@ -115,7 +135,7 @@ public sealed class TwitchSettingsService
             errors |= TwitchSettingsErrors.MissingClientId;
         }
 
-        if (string.IsNullOrWhiteSpace(clientSecret) && settings.ContainsKey(ClientSecretKey) == false)
+        if (string.IsNullOrWhiteSpace(clientSecret) && TryUnprotect(settings.GetValueOrDefault(ClientSecretKey)?.Value, out _) == false)
         {
             errors |= TwitchSettingsErrors.MissingClientSecret;
         }
@@ -134,7 +154,57 @@ public sealed class TwitchSettingsService
 
         await _context.SaveChangesAsync(cancellationToken);
 
+        _signals.NotifySettingsSaved();
+
         return TwitchSettingsErrors.None;
+    }
+
+    /// <summary>
+    /// Checks whether a failure of the database prevented reading the keys
+    /// </summary>
+    /// <param name="exception">Exception of the decryption</param>
+    /// <returns><see langword="true"/> when the database caused the exception</returns>
+    private static bool IsCausedByDatabase(Exception exception)
+    {
+        for (var current = exception.InnerException; current != null; current = current.InnerException)
+        {
+            if (current is NpgsqlException)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Decrypts the client secret
+    /// </summary>
+    /// <param name="protectedClientSecret">Stored value</param>
+    /// <param name="clientSecret">Client secret in plain text</param>
+    /// <returns><see langword="true"/> when a client secret is stored and can be decrypted</returns>
+    private bool TryUnprotect(string? protectedClientSecret, [NotNullWhen(true)] out string? clientSecret)
+    {
+        clientSecret = null;
+
+        if (protectedClientSecret == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            clientSecret = _protector.Unprotect(protectedClientSecret);
+
+            return true;
+        }
+        catch (CryptographicException exception) when (IsCausedByDatabase(exception) == false)
+        {
+            // The keys are in the same database. When reading them fails, the value itself can still be valid.
+            _logger.LogWarning("The stored Twitch client secret cannot be decrypted and counts as not set: {Reason}", exception.Message);
+
+            return false;
+        }
     }
 
     /// <summary>

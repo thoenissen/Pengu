@@ -9,6 +9,7 @@
     @if (_isSaved)
     {
         <p role="status">The settings were saved.</p>
+        <p id="twitch-credentials-check">@CheckResultText</p>
     }
 
     <EditForm EditContext="_editContext" FormName="settings" OnSubmit="SaveAsync">

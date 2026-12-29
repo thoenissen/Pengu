@@ -21,4 +21,18 @@ public sealed class TwitchCredentials
     public required string ClientSecret { get; init; }
 
     #endregion // Properties
+
+    #region Methods
+
+    /// <summary>
+    /// Compares the client ID and the client secret
+    /// </summary>
+    /// <param name="other">Other credentials</param>
+    /// <returns><see langword="true"/> when both values are the same</returns>
+    public bool HasSameValues(TwitchCredentials? other)
+    {
+        return other != null && ClientId == other.ClientId && ClientSecret == other.ClientSecret;
+    }
+
+    #endregion // Methods
 }

@@ -27,6 +27,11 @@ public partial class Settings
     /// </summary>
     private bool _isSaved;
 
+    /// <summary>
+    /// Result of the check after saving
+    /// </summary>
+    private TwitchCredentialsCheckResult _checkResult;
+
     #endregion // Fields
 
     #region Properties
@@ -36,6 +41,12 @@ public partial class Settings
     /// </summary>
     [Inject]
     public required TwitchSettingsService TwitchSettingsService { get; set; }
+
+    /// <summary>
+    /// Checks the saved credentials
+    /// </summary>
+    [Inject]
+    public required TwitchCredentialsCheckService TwitchCredentialsCheckService { get; set; }
 
     /// <summary>
     /// HTTP context of the request
@@ -56,12 +67,22 @@ public partial class Settings
                                                  ? "A client secret is set. Leave the field empty to keep it."
                                                  : "No client secret is set.";
 
+    /// <summary>
+    /// Text that describes the result of the check
+    /// </summary>
+    private string CheckResultText => _checkResult switch
+                                      {
+                                          TwitchCredentialsCheckResult.Accepted => "Twitch accepted the credentials.",
+                                          TwitchCredentialsCheckResult.Rejected => "Twitch rejected the credentials. Check the client ID and the client secret.",
+                                          _ => "The credentials could not be checked, because Twitch did not answer."
+                                      };
+
     #endregion // Properties
 
     #region Methods
 
     /// <summary>
-    /// Saves the input or shows what is missing
+    /// Saves the input and checks it at Twitch, or shows what is missing
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private async Task SaveAsync()
@@ -74,6 +95,7 @@ public partial class Settings
             _isSaved = true;
             _status = await TwitchSettingsService.GetStatusAsync(HttpContext.RequestAborted);
             input.ClientId = _status.ClientId;
+            _checkResult = await TwitchCredentialsCheckService.CheckAsync(HttpContext.RequestAborted);
 
             return;
         }
