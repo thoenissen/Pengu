@@ -22,6 +22,7 @@ Answer to the open question of `02-planner.md`: option A. A restarted stream con
 |---|---|---|
 | The run uses the branch `claude/loving-ramanujan-uilicq` | The session designates it | lead.md, section 1 |
 | `02-planner.md` stands without a new handover | It already describes the option the maintainer chose | `02-planner.md`, open question |
+| The implementer takes the notes 12 to 19 of `05-plan-reviewer.md` along; 12, 13, 17 and 18 are required, for the others a short reason in the handover is enough when they are not taken | They need no other approach; 12, 13, 17 and 18 concern silent outages, a missed notification, lost events and the rule against polling | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -29,4 +30,4 @@ None yet.
 
 ## Next step
 
-A fresh plan reviewer reviews `04-planner.md` (revision 1 of 2) and writes `05-plan-reviewer.md`.
+The plan is approved. The implementer implements `04-planner.md` with the notes of `05-plan-reviewer.md` and writes `06-implementer.md`.
