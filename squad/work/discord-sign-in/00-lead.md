@@ -22,6 +22,7 @@ Branch: `claude/eloquent-mendel-0tg8o4` (designated by the session). Docker is n
 | `prompt=consent` stays in the plan; the maintainer is told in the chat and the pull request names it, together with the untested change of account at Discord | Discord's confirmation on every sign-in is visible to users and can be overruled | `04-planner.md` |
 | The implementer follows the notes #9 and #10 | Without them the tests could pass without the behavior they prove | `05-plan-reviewer.md` |
 | Note #11 is accepted: a retry after a failed sign-in ends on `/` | Rare, costs one navigation, keeps the plan as approved | `05-plan-reviewer.md` |
+| Note #12 is repaired by the first of the reviewer's two options: a failure is reused for a few seconds, for the permission check and for the client ID. This overrides the plan's new request after every failure; the five-minute bound stays | `/sign-in/discord` is public, and Discord blocks an address temporarily after many rejected requests, so a visitor could prolong an outage | `07-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -29,4 +30,4 @@ Branch: `claude/eloquent-mendel-0tg8o4` (designated by the session). Docker is n
 
 ## Next step
 
-A fresh reviewer reviews the change and writes `07-reviewer.md`. No repair round is used yet.
+Repair round 1 (note #12): the implementer writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
