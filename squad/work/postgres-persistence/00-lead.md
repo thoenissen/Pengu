@@ -19,6 +19,7 @@ Verdict: running
 | Work on branch `claude/beautiful-volta-umtm4f` | The session designates it | session |
 | Packages listed in `01-planner.md` are named to the maintainer together with the open questions, not asked separately | They follow from the issue's scope and the concept | `01-planner.md`, Notes |
 | The four notes of the plan review are part of the implementation; no plan revision | They are small and internal: a bounded number of health check connections, more tests that run without Docker, a testable retry, complete documentation | `03-plan-reviewer.md` |
+| Note 1 of `05-reviewer.md` is repaired before publishing | `AGENTS.md`: never log secrets; a recommendation in the documentation does not ensure it | `05-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -26,4 +27,4 @@ None yet.
 
 ## Next step
 
-The implementation is done. A reviewer writes `05-reviewer.md`.
+Repair round 1: the implementer writes `06-implementer.md` for note 1 of `05-reviewer.md`; then a fresh reviewer writes `07-reviewer.md`.
