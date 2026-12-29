@@ -26,4 +26,4 @@ None yet.
 
 ## Next step
 
-The plan is approved. The implementer writes `04-implementer.md`; then a reviewer runs.
+The implementation is done. A reviewer writes `05-reviewer.md`.
