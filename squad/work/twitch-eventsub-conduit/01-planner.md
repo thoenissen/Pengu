@@ -105,7 +105,7 @@ One loop for events and reconciliation, so the two never change a stream at the 
 
 A record has `StartedAt` (first start), `LiveSince` (start of the current Twitch stream, later than `StartedAt` after a restart), `EndedAt` and the ID of the current Twitch stream.
 
-- **Start** (only type `live`): ID already recorded: nothing. Last record ended at most ten minutes before the start in the event: continue it (new ID, new `LiveSince`, no end). Another record still open: its end event is late or missing; continue it, too. Otherwise add a record. Title and game are read from the API in all cases that change something.
+- **Start** (only type `live`): ID already recorded: nothing. Last record ended at most ten minutes before the start in the event: continue it (new ID, new `LiveSince`, no end). Another record still open: normally its end event is only late, so continue it, too. While a reconciliation after an interruption is outstanding, the end can be much older; the rule for a missed end below decides then. Otherwise add a record. Title and game are read from the API in all cases that change something.
 - **Change**: updates title and game of the open record; without one it has no effect.
 - **End**: `EndedAt` is the time of the message, because the event contains none. An end whose stream ID differs from the open record is ignored; it belongs to the stream before a restart.
 
@@ -119,7 +119,7 @@ A record has `StartedAt` (first start), `LiveSince` (start of the current Twitch
    - live with the recorded ID, but recorded as ended more than five minutes ago: open the record again, because the end was wrong;
    - live with a start before `LiveSince` and another ID: outdated answer, ignore;
    - recorded as open but not live: end it, unless `LiveSince` is less than five minutes ago. Then the reconciliation is repeated after five minutes instead of one hour.
-   - open record, but another stream is live: the end was missed, see open question 3.
+   - open record, but another stream is live: the end was missed, see open question 3. For option A, `EventSubService` keeps the time of the last message of the connection that was lost. The old stream was still live then, so the record is continued when the new stream started at most ten minutes after it. After a restart of the application this time is unknown, and a new record is added.
 
 The five minutes protect a fresh event against an answer of `helix/streams` that is not up to date yet. The documentation gives no number for this delay; it is an assumption and stands in `TwitchOptions`.
 
@@ -182,7 +182,7 @@ One migration, `AddTwitchNotifications`, for the entities of concept 8. All colu
 - `ReconnectMessageKeepsEvents`: one event on the old connection after the reconnect message, one on the new one, one on both; all are stored once, and the stub saw the old connection open until the new welcome was sent.
 - `TwitchEventTests`: rows 5 to 7; a temporary API failure delays an event and keeps the order; a malformed event does not block the next one; events of a paused or unknown channel have no effect; events older than a day are deleted.
 - `TwitchStreamRecorderTests`: start, change, end; restart after exactly ten minutes and after a moment more; an end of the stream before a restart is ignored; a start that arrives before the end of the previous stream; a change without an open stream; types other than `live`.
-- `TwitchReconcilerTests`: missing, revoked and orphaned subscriptions; a subscription of another conduit is kept; a paused notification has none; one failing subscription does not stop the others; missed start, missed end, missed restart; every branch of the five minutes; a revocation message triggers it.
+- `TwitchReconcilerTests`: missing, revoked and orphaned subscriptions; a subscription of another conduit is kept; a paused notification has none; one failing subscription does not stop the others; missed start, missed end; a missed restart after a short interruption, after a long one and after a restart of the application; every branch of the five minutes; a revocation message triggers it.
 - `SettingsPageTests.ShowsResultOfCheck`: accepted, rejected, not available.
 - `TwitchSecretsTests`: with all log levels, neither the client secret nor the token appears in the logs or on a page, for accepted and rejected credentials and a failing API. This follows `SecretsTests`, which runs without a database.
 
@@ -216,7 +216,7 @@ This includes the texts of the overview: "Twitch: Not configured", "Credentials 
 
 Twitch does not tell when a stream ended. #11 will show the duration in the message.
 
-- **A (recommended): the time at which Pengu notices it.** After a downtime the duration can be too long, by at most the length of the downtime. If the channel is already live with another stream, the old one ends at the start of the new one. The new stream continues the old record only when the end is certain to be less than ten minutes before it, which means the connection was interrupted for less than that. Otherwise it is a new stream with its own announcement (#10).
+- **A (recommended): the time at which Pengu notices it.** The duration can be too long, by up to the length of the downtime. If the channel is already live with another stream, the old one ends at the start of the new one. The new stream continues the old record only when the end is certain to be less than ten minutes before it, which Pengu only knows for interruptions of the connection, not after a restart of the application. Otherwise it is a new stream with its own announcement (#10).
 - **B: read the length of the recording from Twitch, otherwise as A.** Exact for channels that store their streams; more requests and another special case.
 - **C: mark the end as unknown.** The message would say that the stream has ended, without a duration. This changes concept 6.4.
 
