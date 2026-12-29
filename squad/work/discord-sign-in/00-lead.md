@@ -31,4 +31,4 @@ Branch: `claude/eloquent-mendel-0tg8o4` (designated by the session). Docker is n
 
 ## Next step
 
-Repair round 1 (note #12): the implementer writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
+A fresh reviewer reviews repair round 1 and writes `09-reviewer.md`; then publish.
