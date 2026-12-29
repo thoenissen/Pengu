@@ -39,7 +39,7 @@ public sealed class SignInTests : IAsyncDisposable
     #region Methods
 
     /// <summary>
-    /// An administrator and the owner of the server reach the start page
+    /// An administrator and the owner of the server reach the start page and see the links to the other pages
     /// </summary>
     /// <param name="userId">ID of the user</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -54,11 +54,13 @@ public sealed class SignInTests : IAsyncDisposable
 
             Assert.Contains("id=\"bot-status\"", content, StringComparison.Ordinal);
             Assert.Contains($"user-{userId}", content, StringComparison.Ordinal);
+            Assert.Contains("href=\"/settings\"", content, StringComparison.Ordinal);
         }
     }
 
     /// <summary>
-    /// A member with only <i>Manage Server</i> and a user who is no member see the access denied page
+    /// A member with only <i>Manage Server</i> and a user who is no member see the access denied page without links to the
+    /// other pages
     /// </summary>
     /// <param name="userId">ID of the user</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -77,6 +79,7 @@ public sealed class SignInTests : IAsyncDisposable
 
             Assert.Contains("You need the Administrator permission on the Discord server.", content, StringComparison.Ordinal);
             Assert.Contains("Sign out", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("href=\"/settings\"", content, StringComparison.Ordinal);
         }
     }
 

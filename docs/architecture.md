@@ -9,6 +9,7 @@ One process hosts the bot and the web interface, so both share services and stat
 | Folder of `src/Pengu` | Purpose |
 |---|---|
 | `Features/<Feature>` | Interaction modules, pages and services of one feature |
+| `Features/Twitch` | Storage of the Twitch credentials; page for the notifications, which cannot be managed yet |
 | `Infrastructure/Bot` | Connection to Discord: client, command registration, execution of interactions, bot state |
 | `Infrastructure/Access` | Sign-in with Discord, permission check, monitoring of open connections |
 | `Infrastructure/Database` | Database context, migrations and their execution on startup, database health check |
@@ -24,6 +25,14 @@ One process hosts the bot and the web interface, so both share services and stat
 `PenguDbContext` also stores the Data Protection keys, so a new container can still decrypt what an earlier one encrypted. The keys themselves are not encrypted.
 
 `DatabaseHealthCheck` opens its own connection outside the pool. The health endpoint is public, so simultaneous requests share one check.
+
+### Settings
+
+The table `Settings` holds the settings that are edited in the web interface, one row per key. `TwitchSettingsService` reads and saves the Twitch credentials:
+
+- It reads the database on every call and caches nothing, so saved settings apply without a restart.
+- The client secret is encrypted with Data Protection before it reaches the entity. The purpose contains the key of the setting, so an encrypted value cannot be moved to another one.
+- The status for the page only says whether a client secret is set. Saving without one keeps the stored secret.
 
 ## Bot
 
@@ -52,3 +61,7 @@ The times are in `AccessOptions`. Together they keep the limit of five minutes, 
 ## Web interface
 
 The pages are Razor components rendered on the server. Server interactivity is registered and enabled per component.
+
+- **Navigation**: `MainLayout` shows the links only to administrators. This is not the permission check; every page is protected by its endpoint.
+- **Settings page**: a static form without server interactivity. The field of the client secret is a plain `input` instead of `InputText`, because `InputText` writes the entered value back into the page.
+- **Width**: all pages fit a screen that is 360 pixels wide. `PageWidthTests` measures them in a browser that runs as a container.
