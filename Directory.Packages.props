@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup Label="Code quality">
-    <PackageVersion Include="Reihitsu.Analyzer" Version="1.7.0" />
+    <PackageVersion Include="Reihitsu.Analyzer" Version="1.11.0" />
   </ItemGroup>
 
   <ItemGroup Label="Discord">
