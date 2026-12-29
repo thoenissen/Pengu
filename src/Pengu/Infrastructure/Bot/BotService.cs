@@ -68,7 +68,7 @@ public sealed class BotService : BackgroundService
     #region Methods
 
     /// <summary>
-    /// Registers the slash commands with Discord once the client is ready
+    /// Registers the slash commands for the configured server once the client is ready
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private async Task OnReadyAsync()
@@ -78,7 +78,10 @@ public sealed class BotService : BackgroundService
 
         try
         {
-            await _interactions.RegisterCommandsGloballyAsync();
+            await _interactions.RegisterCommandsToGuildAsync(_options.ServerId);
+
+            // Earlier versions registered the commands globally, by which they would appear twice and on other servers.
+            await _client.Rest.BulkOverwriteGlobalCommands([]);
         }
         catch (Exception exception)
         {
@@ -89,12 +92,17 @@ public sealed class BotService : BackgroundService
     }
 
     /// <summary>
-    /// Executes an interaction
+    /// Executes an interaction of the configured server; those of other servers and direct messages are ignored
     /// </summary>
     /// <param name="interaction">Interaction received from Discord</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private async Task OnInteractionCreatedAsync(SocketInteraction interaction)
     {
+        if (interaction.GuildId != _options.ServerId)
+        {
+            return;
+        }
+
         await _interactions.ExecuteCommandAsync(new SocketInteractionContext(_client, interaction), _serviceProvider);
     }
 
@@ -153,14 +161,6 @@ public sealed class BotService : BackgroundService
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (string.IsNullOrWhiteSpace(_options.Token))
-        {
-            _logger.LogWarning("No Discord token is configured, so the bot stays offline. Set {Setting} to connect it.",
-                               $"{DiscordOptions.SectionName}:{nameof(DiscordOptions.Token)}");
-
-            return;
-        }
-
         _client.Log += OnLogAsync;
         _client.Ready += OnReadyAsync;
         _client.InteractionCreated += OnInteractionCreatedAsync;

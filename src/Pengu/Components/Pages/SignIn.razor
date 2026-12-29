@@ -1,0 +1,15 @@
+@page "/sign-in"
+@attribute [AllowAnonymous]
+
+<PageTitle>Pengu</PageTitle>
+
+<div class="start-screen">
+    <img class="logo" src="@Assets["favicon.svg"]" alt="Pengu logo" width="192" height="192" />
+
+    <h1>Pengu</h1>
+
+    @if (HasFailed)
+    {
+        <p role="alert">The sign-in failed. Please try again.</p>
+    }
+</div>

@@ -1,8 +1,6 @@
 using Discord;
 using Discord.WebSocket;
 
-using Microsoft.Extensions.Options;
-
 namespace Pengu.Infrastructure.Bot;
 
 /// <summary>
@@ -17,11 +15,6 @@ public sealed class BotStatusProvider
     /// </summary>
     private readonly DiscordSocketClient _client;
 
-    /// <summary>
-    /// Settings of the connection to Discord
-    /// </summary>
-    private readonly DiscordOptions _options;
-
     #endregion // Fields
 
     #region Constructor
@@ -30,11 +23,9 @@ public sealed class BotStatusProvider
     /// Initializes a new instance of the <see cref="BotStatusProvider"/> class
     /// </summary>
     /// <param name="client">Client connected to Discord</param>
-    /// <param name="options">Settings of the connection to Discord</param>
-    public BotStatusProvider(DiscordSocketClient client, IOptions<DiscordOptions> options)
+    public BotStatusProvider(DiscordSocketClient client)
     {
         _client = client;
-        _options = options.Value;
     }
 
     #endregion // Constructor
@@ -47,11 +38,6 @@ public sealed class BotStatusProvider
     /// <returns>State of the bot</returns>
     public BotStatus GetStatus()
     {
-        if (string.IsNullOrWhiteSpace(_options.Token))
-        {
-            return BotStatus.NotConfigured;
-        }
-
         return _client.ConnectionState switch
                {
                    ConnectionState.Connected => BotStatus.Connected,

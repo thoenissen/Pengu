@@ -13,21 +13,6 @@ public class DatabaseOptionsTests
     #region Methods
 
     /// <summary>
-    /// The application does not start without a connection string and names the missing variable
-    /// </summary>
-    /// <param name="connectionString">Configured connection string</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Theory]
-    [InlineData("")]
-    [InlineData(" ")]
-    public async Task MissingConnectionStringStopsApplication(string connectionString)
-    {
-        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => PenguEntryPoint.RunAsync(connectionString));
-
-        Assert.Equal("The environment variable ConnectionStrings__Database is not set.", exception.Message);
-    }
-
-    /// <summary>
     /// The application does not start with a malformed connection string and does not reveal any part of it, because a
     /// password with a semicolon continues as a separate setting and a host written as in a URL contains the password
     /// </summary>

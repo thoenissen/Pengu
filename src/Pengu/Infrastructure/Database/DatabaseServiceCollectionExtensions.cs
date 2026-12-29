@@ -19,10 +19,9 @@ public static class DatabaseServiceCollectionExtensions
     /// <returns>The service collection</returns>
     public static IServiceCollection AddPenguDatabase(this IServiceCollection services)
     {
+        // A missing connection string is reported together with the other required settings.
         services.AddOptions<DatabaseOptions>()
                 .Configure<IConfiguration>((options, configuration) => options.ConnectionString = configuration.GetConnectionString(DatabaseOptions.ConnectionStringName))
-                .Validate(options => string.IsNullOrWhiteSpace(options.ConnectionString) == false,
-                          $"The environment variable ConnectionStrings__{DatabaseOptions.ConnectionStringName} is not set.")
                 .Validate(options => string.IsNullOrWhiteSpace(options.ConnectionString) || IsWellFormed(options.ConnectionString),
                           $"The environment variable ConnectionStrings__{DatabaseOptions.ConnectionStringName} does not contain a valid PostgreSQL connection string.")
                 .ValidateOnStart();

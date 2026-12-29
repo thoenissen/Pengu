@@ -35,7 +35,7 @@ public sealed class ContainerImageTests : IClassFixture<ContainerImageFixture>
     #region Methods
 
     /// <summary>
-    /// The container serves the web interface on port 8080
+    /// The container serves the web interface on port 8080 and leads an anonymous visitor to the start screen
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -51,7 +51,7 @@ public sealed class ContainerImageTests : IClassFixture<ContainerImageFixture>
 
             var content = await client.GetStringAsync("/", TestContext.Current.CancellationToken);
 
-            Assert.Contains("id=\"bot-status\"", content, StringComparison.Ordinal);
+            Assert.Contains("Sign in with Discord", content, StringComparison.Ordinal);
         }
     }
 
