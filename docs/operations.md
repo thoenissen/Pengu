@@ -4,10 +4,14 @@ This guide describes how to run Pengu with Docker behind a reverse proxy.
 
 ## Configuration
 
+All settings are required. Without one of them, the application stops and names every missing variable.
+
 | Variable | Required | Purpose |
 |---|---|---|
-| `ConnectionStrings__Database` | yes | PostgreSQL connection string, for example `Host=database;Database=pengu;Username=pengu;Password=<password>`. Without it, the application stops and names the variable. |
-| `Discord__Token` | no | Token of the bot, see [discord.md](discord.md). Without it, the bot stays offline. |
+| `ConnectionStrings__Database` | yes | PostgreSQL connection string, for example `Host=database;Database=pengu;Username=pengu;Password=<password>`. |
+| `Discord__Token` | yes | Token of the bot, see [discord.md](discord.md) |
+| `Discord__ServerId` | yes | ID of the Discord server, see [discord.md](discord.md#copy-the-server-id) |
+| `Discord__ClientSecret` | yes | OAuth2 client secret for the sign-in, see [discord.md](discord.md#set-up-the-sign-in) |
 
 ## Container
 
@@ -20,6 +24,8 @@ services:
     environment:
       ConnectionStrings__Database: "Host=database;Database=pengu;Username=pengu;Password=${PENGU_DATABASE_PASSWORD}"
       Discord__Token: "${PENGU_DISCORD_TOKEN}"
+      Discord__ServerId: "${PENGU_DISCORD_SERVER_ID}"
+      Discord__ClientSecret: "${PENGU_DISCORD_CLIENT_SECRET}"
     networks:
       - database
       - proxy
@@ -45,7 +51,7 @@ networks:
     external: true
 ```
 
-Put the token and the database password into an `.env` file next to the Compose file and restrict access to that file. Use only letters and digits in the password, because other characters can have a special meaning in the connection string.
+Put the token, the server ID, the client secret and the database password into an `.env` file next to the Compose file and restrict access to that file. Use only letters and digits in the password, because other characters can have a special meaning in the connection string.
 
 - The container listens on port `8080`, runs as a non-root user and contains no shell.
 - Run exactly one instance per token.
@@ -83,8 +89,14 @@ A backup of an older version works as well; Pengu updates its schema on startup.
 
 - Forward the domain, for example `pengu.example.com`, to port `8080` and terminate TLS in the proxy.
 - Forward WebSocket connections; interactive components use them.
+- Forward the original scheme and host as `X-Forwarded-Proto` and `X-Forwarded-Host`. Pengu builds the redirect address of the sign-in from them, and Discord rejects an address that is not registered.
 - Pengu trusts the `X-Forwarded-*` headers of any proxy, so do not expose its port to the internet directly.
-- The web interface has no sign-in yet. Restrict access in the proxy if it should not be public.
+
+## Access
+
+Only the owner and members with the *Administrator* permission on the configured server can use the web interface. A sign-in ends after 14 days without use. Somebody who loses the permission loses access within five minutes.
+
+While Discord is not reachable, nobody can sign in, and signed-in administrators lose access after a few minutes, because their permission cannot be checked.
 
 ## Health and logs
 
