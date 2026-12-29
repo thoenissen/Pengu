@@ -24,4 +24,4 @@ None yet.
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`; then a plan reviewer reviews it.
+Plan reviewer reviews `02-planner.md` and writes `03-plan-reviewer.md`.
