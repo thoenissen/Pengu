@@ -25,11 +25,13 @@ Answer to the open question of `02-planner.md`: option A. A restarted stream con
 | The implementer takes the notes 12 to 19 of `05-plan-reviewer.md` along; 12, 13, 17 and 18 are required, for the others a short reason in the handover is enough when they are not taken | They need no other approach; 12, 13, 17 and 18 concern silent outages, a missed notification, lost events and the rule against polling | `05-plan-reviewer.md` |
 | Repair round 1 takes the blocking findings 1 to 3 and the notes 5 and 6 of `07-reviewer.md` | Note 5 is a missing test for a trigger in scope; note 6 may make CI unreliable, and its cause is unknown | `07-reviewer.md` |
 | After an event of a replaced connection was lost, the session starts anew on the connection that is already assigned, instead of connecting again as `04-planner.md` says | Internal; the plan's purpose, a session that counts as interrupted and is reconciled, is kept. The reviewer checks the implementation | `08-implementer.md` |
+| Note 7 of `09-reviewer.md`, an optional test, is not taken | Without the rule, the only consequence is an avoidable interruption | `09-reviewer.md` |
 
 ## Follow-up candidates
 
 - Note 4 of `07-reviewer.md`: the title and game of a stream start that comes from an event can stay outdated for up to an hour; this becomes visible with #10. Undecided.
+- `02-planner.md`: the criterion of #11 that the message shows how long the stream lasted does not hold for a missed end any more. Undecided.
 
 ## Next step
 
-Repair round 1 is done (`08-implementer.md`). A fresh reviewer writes `09-reviewer.md`.
+The review passed (`09-reviewer.md`). The run waits for the maintainer's decision on the follow-up candidates; then `squad/work/twitch-eventsub-conduit/` is deleted and the pull request opened.
