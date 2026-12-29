@@ -14,11 +14,14 @@ Answers to the open questions of `01-planner.md`:
 2. Check of the credentials: option A, check on every save and always store the values; no objection to the proposed texts.
 3. End of a stream that Pengu missed: option C, the end is marked as unknown and the message shows no duration. Concept 6.4 changes accordingly.
 
+Answer to the open question of `02-planner.md`: option A. A restarted stream continues the record after a missed end only when the new stream started at most ten minutes after the old one was last known to be live; otherwise it is a new stream.
+
 ## Decisions
 
 | Decision | Reason | Source |
 |---|---|---|
 | The run uses the branch `claude/loving-ramanujan-uilicq` | The session designates it | lead.md, section 1 |
+| `02-planner.md` stands without a new handover | It already describes the option the maintainer chose | `02-planner.md`, open question |
 
 ## Follow-up candidates
 
@@ -26,4 +29,4 @@ None yet.
 
 ## Next step
 
-The run waits for the maintainer's answer to the open question of `02-planner.md` (restart after a missed end). Then the planner folds it in, if it is not option A, and the plan reviewer reviews the plan.
+The plan reviewer reviews `02-planner.md` and writes `03-plan-reviewer.md`.
