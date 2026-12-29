@@ -18,6 +18,7 @@ Branch: `claude/hopeful-lamport-na04j2`, designated by the session.
 
 | Decision | Reason | Source |
 |---|---|---|
+| Accept `TwitchSettingsErrors` returned by `SaveAsync` in place of `[Required]` on the page | Keeps the rule in the service, as `AGENTS.md` asks for thin components | `03-plan-reviewer.md` note 1, `04-implementer.md` |
 
 ## Follow-up candidates
 
@@ -25,4 +26,4 @@ Branch: `claude/hopeful-lamport-na04j2`, designated by the session.
 
 ## Next step
 
-Implementer implements `02-planner.md`, approved in `03-plan-reviewer.md`, and writes `04-implementer.md`.
+Reviewer reviews the change and writes `05-reviewer.md`.
