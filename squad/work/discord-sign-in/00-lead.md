@@ -20,6 +20,8 @@ Branch: `claude/eloquent-mendel-0tg8o4` (designated by the session). Docker is n
 | Revision 1 of the plan addresses the blocking finding #1 and the notes #2 to #7 | The notes concern the load on Discord, untested acceptance criteria and a user who cannot switch accounts | `03-plan-reviewer.md` |
 | The pull request names the logo as the existing favicon (note #8) | The maintainer can supply another file | `03-plan-reviewer.md` |
 | `prompt=consent` stays in the plan; the maintainer is told in the chat and the pull request names it, together with the untested change of account at Discord | Discord's confirmation on every sign-in is visible to users and can be overruled | `04-planner.md` |
+| The implementer follows the notes #9 and #10 | Without them the tests could pass without the behavior they prove | `05-plan-reviewer.md` |
+| Note #11 is accepted: a retry after a failed sign-in ends on `/` | Rare, costs one navigation, keeps the plan as approved | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -27,4 +29,4 @@ None yet.
 
 ## Next step
 
-A fresh plan reviewer reviews `04-planner.md` and writes `05-plan-reviewer.md`. One of two revisions is used.
+The plan is approved. The implementer implements `04-planner.md` and writes `06-implementer.md`.
