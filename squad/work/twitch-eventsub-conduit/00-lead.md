@@ -23,11 +23,12 @@ Answer to the open question of `02-planner.md`: option A. A restarted stream con
 | The run uses the branch `claude/loving-ramanujan-uilicq` | The session designates it | lead.md, section 1 |
 | `02-planner.md` stands without a new handover | It already describes the option the maintainer chose | `02-planner.md`, open question |
 | The implementer takes the notes 12 to 19 of `05-plan-reviewer.md` along; 12, 13, 17 and 18 are required, for the others a short reason in the handover is enough when they are not taken | They need no other approach; 12, 13, 17 and 18 concern silent outages, a missed notification, lost events and the rule against polling | `05-plan-reviewer.md` |
+| Repair round 1 takes the blocking findings 1 to 3 and the notes 5 and 6 of `07-reviewer.md` | Note 5 is a missing test for a trigger in scope; note 6 may make CI unreliable, and its cause is unknown | `07-reviewer.md` |
 
 ## Follow-up candidates
 
-None yet.
+- Note 4 of `07-reviewer.md`: the title and game of a stream start that comes from an event can stay outdated for up to an hour; this becomes visible with #10. Undecided.
 
 ## Next step
 
-The implementation is done (`06-implementer.md`). A fresh reviewer reviews it and writes `07-reviewer.md`.
+Repair round 1 of 3: a fresh implementer writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
