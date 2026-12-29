@@ -25,8 +25,8 @@ Branch: `claude/eloquent-mendel-0tg8o4` (designated by the session). Docker is n
 
 ## Follow-up candidates
 
-None yet.
+- `src/Pengu/wwwroot/favicon.svg` is now shown large as the logo; its white eyes have no pupils and merge with the white belly (`06-implementer.md`). Undecided.
 
 ## Next step
 
-The plan is approved. The implementer implements `04-planner.md` and writes `06-implementer.md`.
+A fresh reviewer reviews the change and writes `07-reviewer.md`. No repair round is used yet.
