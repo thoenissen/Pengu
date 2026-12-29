@@ -1,0 +1,71 @@
+namespace Pengu.Features.Twitch;
+
+/// <summary>
+/// Recorded stream of a Twitch channel; a stream that restarts shortly after its end continues its record
+/// </summary>
+public sealed class TwitchStream
+{
+    #region Properties
+
+    /// <summary>
+    /// ID
+    /// </summary>
+    public int Id { get; set; }
+
+    /// <summary>
+    /// ID of the notification of the channel
+    /// </summary>
+    public int NotificationId { get; set; }
+
+    /// <summary>
+    /// ID of the stream at Twitch; the latest one after a restart
+    /// </summary>
+    public required string TwitchStreamId { get; set; }
+
+    /// <summary>
+    /// Title
+    /// </summary>
+    public required string Title { get; set; }
+
+    /// <summary>
+    /// Name of the game
+    /// </summary>
+    public required string Game { get; set; }
+
+    /// <summary>
+    /// First start
+    /// </summary>
+    public DateTimeOffset StartedAt { get; set; }
+
+    /// <summary>
+    /// Start of the current stream at Twitch; later than <see cref="StartedAt"/> after a restart
+    /// </summary>
+    public DateTimeOffset LiveSince { get; set; }
+
+    /// <summary>
+    /// Latest time at which the stream was certainly live
+    /// </summary>
+    public DateTimeOffset LastSeenLiveAt { get; set; }
+
+    /// <summary>
+    /// Value indicating whether the stream is live
+    /// </summary>
+    public bool IsLive { get; set; }
+
+    /// <summary>
+    /// End, or <see langword="null"/> while the stream is live and when the end was missed
+    /// </summary>
+    public DateTimeOffset? EndedAt { get; set; }
+
+    /// <summary>
+    /// ID of the Discord channel that contains the message
+    /// </summary>
+    public ulong? DiscordChannelId { get; set; }
+
+    /// <summary>
+    /// ID of the message
+    /// </summary>
+    public ulong? DiscordMessageId { get; set; }
+
+    #endregion // Properties
+}

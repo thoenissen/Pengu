@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace Pengu.Infrastructure.Database;
 
 /// <summary>
-/// Setting that is edited in the web interface
+/// Setting that is stored in the database, either edited in the web interface or maintained by the application itself
 /// </summary>
 public sealed class Setting
 {
