@@ -28,6 +28,23 @@ dotnet tool run reihitsu-format --check
 - NuGet audit advisories of low and moderate severity (`NU1901`, `NU1902`) stay warnings so that a newly published advisory does not break every build at once; fix them promptly. High and critical advisories (`NU1903`, `NU1904`) fail the build.
 - Integration tests use Testcontainers (Docker) and carry the trait `Category=Integration`. Where Docker is not available, run `dotnet test --filter "Category!=Integration"`; CI runs all tests.
 
+## Database migrations
+
+Every change of the model in `PenguDbContext` needs a migration. Create it with a name that describes the change:
+
+```shell
+dotnet tool restore
+dotnet restore
+dotnet ef migrations add <Name> --project src/Pengu --output-dir Infrastructure/Database/Migrations
+dotnet tool run reihitsu-format --force -- src/Pengu/Infrastructure/Database/Migrations
+```
+
+- The command needs neither a database nor a connection string.
+- `.editorconfig` marks the folder as generated code, so the analyzer skips it. The formatter does not, so new migrations have to be formatted; otherwise leave the generated files as they are.
+- Never edit or remove a migration that is on `main`; add a new one instead.
+- `MigrationTests.ModelMatchesMigrations` fails when a migration is missing.
+- The application applies pending migrations on startup.
+
 ## Workflow expectations
 
 - Work on a branch and open a pull request; never push to `main` directly.
