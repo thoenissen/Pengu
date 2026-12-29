@@ -37,7 +37,12 @@ public sealed class PostgresFixture : IAsyncLifetime
     {
         return new NpgsqlConnectionStringBuilder(_container.GetConnectionString())
                {
-                   Database = $"pengu_{Guid.NewGuid():N}"
+                   Database = $"pengu_{Guid.NewGuid():N}",
+
+                   // Every database has a connection pool of its own, which would keep its connections long after the test.
+                   // The server allows only 100 connections.
+                   ConnectionIdleLifetime = 1,
+                   ConnectionPruningInterval = 1
                }.ConnectionString;
     }
 

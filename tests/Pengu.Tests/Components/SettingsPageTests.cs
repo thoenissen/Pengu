@@ -1,9 +1,12 @@
+using System.Net;
+
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
 
 using Microsoft.Extensions.DependencyInjection;
 
 using Pengu.Features.Twitch;
+using Pengu.Tests.Features.Twitch;
 using Pengu.Tests.Hosting;
 using Pengu.Tests.Infrastructure.Bot;
 using Pengu.Tests.Infrastructure.Database;
@@ -128,6 +131,46 @@ public sealed class SettingsPageTests : IAsyncDisposable
             Assert.Contains(SettingsForm.Address, log, StringComparison.Ordinal);
             Assert.All([rejected, saved, reopened, log],
                        text => Assert.DoesNotContain(ClientSecret, text, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
+    /// <summary>
+    /// The page shows whether Twitch accepts the credentials, and stores them in any case
+    /// </summary>
+    /// <param name="clientSecret">Client secret</param>
+    /// <param name="failure">Status of a failing Twitch, or <see langword="null"/> when it works</param>
+    /// <param name="expected">Expected text</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(TwitchServerStub.ClientSecret, null, "Twitch accepted the credentials.")]
+    [InlineData("wrong", null, "Twitch rejected the credentials. Check the client ID and the client secret.")]
+    [InlineData(TwitchServerStub.ClientSecret, HttpStatusCode.InternalServerError, "The credentials could not be checked, because Twitch did not answer.")]
+    public async Task ShowsResultOfCheck(string clientSecret, HttpStatusCode? failure, string expected)
+    {
+        await using (var twitch = await TwitchServerStub.StartAsync(TimeProvider.System))
+        {
+            twitch.OnRequest = _ => Task.FromResult(failure);
+            _factory.Twitch = twitch;
+
+            using (var client = await _factory.SignInAsync(DiscordRestClientStub.AdministratorId))
+            {
+                var page = Parse(await SettingsForm.SubmitAsync(client, TwitchServerStub.ClientId, string.Empty));
+
+                Assert.Null(page.QuerySelector("#twitch-credentials-check"));
+                Assert.Empty(twitch.Requests);
+
+                page = Parse(await SettingsForm.SubmitAsync(client, TwitchServerStub.ClientId, clientSecret));
+
+                Assert.Equal(SavedMessage, page.QuerySelector("[role=status]")?.TextContent);
+                Assert.Equal(expected, page.QuerySelector("#twitch-credentials-check")?.TextContent);
+                await AssertCredentialsAsync(TwitchServerStub.ClientId, clientSecret);
+
+                page = Parse(await client.GetStringAsync(SettingsForm.Address, TestContext.Current.CancellationToken));
+
+                Assert.Null(page.QuerySelector("#twitch-credentials-check"));
+            }
+
+            await _factory.DisposeAsync();
         }
     }
 
