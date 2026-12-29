@@ -1,0 +1,27 @@
+<Project>
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup Label="Code quality">
+    <PackageVersion Include="Reihitsu.Analyzer" Version="1.7.0" />
+  </ItemGroup>
+
+  <ItemGroup Label="Discord">
+    <PackageVersion Include="Discord.Net.Interactions" Version="3.20.2" />
+    <PackageVersion Include="Discord.Net.WebSocket" Version="3.20.2" />
+  </ItemGroup>
+
+  <ItemGroup Label="Testing">
+    <PackageVersion Include="bunit" Version="2.15.2" />
+    <PackageVersion Include="GitHubActionsTestLogger" Version="3.0.6" />
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="Testcontainers" Version="4.17.0" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.4" />
+  </ItemGroup>
+
+</Project>
