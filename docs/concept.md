@@ -88,7 +88,7 @@ An administrator adds Twitch channels. For each channel they choose the Discord 
 - A channel is added by its name or its address, which the application looks up at Twitch.
 - The default text is `{streamer} is now live on Twitch!`. A text is required, has at most 500 characters and is rejected when it contains an unknown placeholder.
 - The bot needs the permissions *View Channel* and *Send Messages* in the Discord channel, and *Mention Everyone* when the mention is `@everyone` or a role that is not mentionable. A missing permission is shown but does not prevent saving.
-- Deleting a notification asks for confirmation and also deletes its recorded streams.
+- Deleting a notification asks for confirmation and closes the message of a live stream, see [6.4](#64-life-cycle). The notification disappears at once. It is removed with its recorded streams after two days, or later while a message still has to be closed.
 
 ### 6.2 Detecting changes
 
@@ -125,7 +125,7 @@ The message uses Components V2:
 - Titles and names are shown as plain text; characters that format a text in Discord have no effect in them.
 - A game, box art or preview image that is missing is left out. Twitch usually has no preview image in the first minutes of a stream.
 - The preview image gets a changing query parameter, because Discord caches images by address.
-- After the end, `Stream ended after 3 h 25 min` replaces the line `Live since <timestamp>`, or only `Stream ended` when the end was missed. The preview image is removed, everything else stays. The duration counts from the first start, including interruptions of at most ten minutes.
+- After the end, `Stream ended after 3 h 25 min` replaces the line `Live since <timestamp>`, or only `Stream ended` when the end was missed or the notification was deleted during the stream. The preview image is removed, everything else stays. The duration counts from the first start, including interruptions of at most ten minutes.
 
 ### 6.4 Life cycle
 
@@ -135,6 +135,7 @@ The message uses Components V2:
 | Title or game changes | The message is edited; no new mention |
 | Stream is running | The preview image is refreshed every ten minutes; this needs no request to the Twitch API |
 | Stream ends | The message stays and shows that the stream has ended and how long it lasted; when the end was missed, it shows no duration |
+| Notification is deleted | The message shows that the stream has ended, without a duration when no end was recorded |
 | Stream restarts within ten minutes of its end | The same message continues; no new mention. When the end is unknown, the ten minutes count from the last time the stream was known to be live |
 
 - A stream is announced at most once, also across restarts of the application.
@@ -147,7 +148,9 @@ The message uses Components V2:
 - When Discord rejects a change of the message, the error is shown at the notification and the change is not repeated by itself; the next change or refresh brings the message up to date. A rejected closing is not repeated. A failure that passes by itself and an unknown outcome are repeated, because an edit cannot create a second message.
 - The error stays when a later change of a message succeeds; only the next announcement or a test message clears it.
 - A changed text or mention applies to the running message with its next edit and notifies nobody.
-- While a notification is paused, the message of a live stream stays unchanged until it is resumed. An end that was recorded before is still shown.
+- While a notification is paused, the message of a live stream stays unchanged until it is resumed or deleted. An end that was recorded before is still shown.
+- A failure to change the message never prevents the deletion of a notification. A failure that passes by itself is repeated until the message is closed. A rejected closing is not repeated and only logged, so the message stays as it is.
+- A channel that is added again within two days keeps its recorded streams. A stream is therefore not announced a second time, and the message of a stream that is still live continues in its Discord channel with the new text and mention, without notifying anybody. An announcement that was not sent yet follows the rule for discovered streams.
 - A message stays in its Discord channel when the notification gets another one.
 - While the stream is live, a message keeps its last preview image when there is no new one.
 - When a message cannot be sent, for example because of missing permissions, the web interface shows the error at the notification.
@@ -176,9 +179,9 @@ Discord channels and roles are chosen from lists that the bot provides, never by
 | Entity | Content |
 |---|---|
 | Setting | Key and value; secrets encrypted; also holds the ID of the Twitch conduit, which is not editable |
-| Twitch notification | Twitch user ID, login and display name, Discord channel, mention, text, paused, last error |
-| Stream | Notification, Twitch stream ID, title, game, start, start after the last restart, whether it is live, last time it was known to be live, end (empty while it is live and when it was missed), state of the announcement and its deadline (empty when the start came from an event), Discord channel and message ID, what the message shows (title, game, images, whether it is live, end) and when it was updated last |
-| Twitch event | Message ID, type, content, received and processed time, notification for which it was given up (empty for every other event); deleted after one day |
+| Twitch notification | Twitch user ID, login and display name, Discord channel, mention, text, paused, last error, time of the deletion (empty while it exists) |
+| Stream | Notification, Twitch stream ID, title, game, start, start after the last restart, whether it is live, last time it was known to be live, end (empty while it is live, when it was missed and when the notification was deleted during the stream), state of the announcement and its deadline (empty when the start came from an event), Discord channel and message ID, what the message shows (title, game, images, whether it is live, end) and when it was updated last |
+| Twitch event | Message ID, type, content, received and processed time, notification for which it was given up (empty for every other event and after the channel was deleted and added again); deleted after one day |
 
 Twitch channels are identified by their user ID, because the login name can change. Times are stored in UTC.
 
