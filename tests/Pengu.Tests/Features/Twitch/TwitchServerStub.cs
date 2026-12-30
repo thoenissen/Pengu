@@ -70,6 +70,21 @@ public sealed class TwitchServerStub : IAsyncDisposable
     public const string UsersRequest = "GET /helix/users";
 
     /// <summary>
+    /// Name of the request that looks a game up
+    /// </summary>
+    public const string GamesRequest = "GET /helix/games";
+
+    /// <summary>
+    /// Beginning of the names of the requests that check a preview image; the name of the file follows
+    /// </summary>
+    public const string PreviewRequest = "HEAD /previews/";
+
+    /// <summary>
+    /// Beginning of the names of the requests that check a box art; the size follows
+    /// </summary>
+    public const string BoxArtRequest = "HEAD /box-art/";
+
+    /// <summary>
     /// Name of the request that assigns a session
     /// </summary>
     public const string AssignRequest = "PATCH /helix/eventsub/conduits/shards";
@@ -222,6 +237,21 @@ public sealed class TwitchServerStub : IAsyncDisposable
     public int TokenLifetimeSeconds { get; set; } = 5000000;
 
     /// <summary>
+    /// Value indicating whether every game is known; otherwise none is
+    /// </summary>
+    public bool KnowsGames { get; set; } = true;
+
+    /// <summary>
+    /// Value indicating whether every game has a box art
+    /// </summary>
+    public bool HasBoxArt { get; set; } = true;
+
+    /// <summary>
+    /// Value indicating whether every channel has a preview image
+    /// </summary>
+    public bool HasPreview { get; set; } = true;
+
+    /// <summary>
     /// Entries on a page of the subscriptions
     /// </summary>
     public int PageSize { get; set; } = 100;
@@ -312,6 +342,7 @@ public sealed class TwitchServerStub : IAsyncDisposable
         options.TokenAddress = new Uri(Address, "/oauth2/token");
         options.ApiAddress = new Uri(Address, "/helix/");
         options.EventSubAddress = WebSocketAddress;
+        options.PreviewAddress = new Uri(Address, "/previews/");
     }
 
     /// <summary>
@@ -559,6 +590,24 @@ public sealed class TwitchServerStub : IAsyncDisposable
     }
 
     /// <summary>
+    /// Answers the check of an image like the image server of Twitch, which redirects to a placeholder when there is none
+    /// </summary>
+    /// <param name="context">Context of the request</param>
+    /// <param name="exists">Value indicating whether the image exists</param>
+    private static void AnswerImage(HttpContext context, bool exists)
+    {
+        if (exists)
+        {
+            context.Response.StatusCode = (int)HttpStatusCode.OK;
+        }
+        else
+        {
+            // The placeholder itself exists.
+            context.Response.Redirect("/previews/404_preview.jpg");
+        }
+    }
+
+    /// <summary>
     /// Describes a conduit like Twitch
     /// </summary>
     /// <param name="conduit">Conduit</param>
@@ -643,6 +692,14 @@ public sealed class TwitchServerStub : IAsyncDisposable
         {
             await CreateTokenAsync(context);
         }
+        else if (request.Name.StartsWith(PreviewRequest, StringComparison.Ordinal))
+        {
+            AnswerImage(context, HasPreview);
+        }
+        else if (request.Name.StartsWith(BoxArtRequest, StringComparison.Ordinal))
+        {
+            AnswerImage(context, HasBoxArt);
+        }
         else if (Read(() => _tokens.GetValueOrDefault($"{context.Request.Headers.Authorization}".Replace("Bearer ", string.Empty, StringComparison.Ordinal))) is { } clientId
                  && clientId == context.Request.Headers["Client-Id"])
         {
@@ -675,6 +732,7 @@ public sealed class TwitchServerStub : IAsyncDisposable
                    StreamsRequest => ListStreamsAsync(context),
                    ChannelsRequest => ListChannelsAsync(context),
                    UsersRequest => ListUsersAsync(context),
+                   GamesRequest => ListGamesAsync(context),
                    _ => AnswerErrorAsync(context, HttpStatusCode.NotFound)
                };
     }
@@ -961,6 +1019,27 @@ public sealed class TwitchServerStub : IAsyncDisposable
                                                                                      login = user.Key,
                                                                                      display_name = user.Value.DisplayName
                                                                                  })
+                               ]);
+    }
+
+    /// <summary>
+    /// Lists games by their name
+    /// </summary>
+    /// <param name="context">Context of the request</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private Task ListGamesAsync(HttpContext context)
+    {
+        return AnswerListAsync(context,
+                               HttpStatusCode.OK,
+                               [
+                                   .. context.Request.Query["name"]
+                                                     .Where(_ => KnowsGames)
+                                                     .Select(name => new
+                                                                     {
+                                                                         id = "1",
+                                                                         name,
+                                                                         box_art_url = new Uri(Address, "/box-art/").AbsoluteUri + "{width}x{height}.jpg"
+                                                                     })
                                ]);
     }
 

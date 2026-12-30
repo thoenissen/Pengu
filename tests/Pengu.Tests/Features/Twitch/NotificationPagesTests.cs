@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -495,6 +496,106 @@ public sealed class NotificationPagesTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// The button sends one message that is marked as a test and mentions nobody, also for a paused notification. It records no
+    /// stream, and its success removes the last error.
+    /// </summary>
+    /// <param name="mention">Who is mentioned</param>
+    /// <param name="roleId">Mentioned role</param>
+    /// <param name="text">Text, which contains the same mention</param>
+    /// <param name="isPaused">Value indicating whether the notification is paused</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(TwitchMention.Everyone, null, "@everyone {title}", false)]
+    [InlineData(TwitchMention.Role, DiscordStubServer.StreamsRoleId, "<@&700000000000000051> {title}", true)]
+    public async Task TestMessageIsSent(TwitchMention mention, ulong? roleId, string text, bool isPaused)
+    {
+        var id = await AddNotificationAsync(mention: mention, roleId: roleId, text: text, isPaused: isPaused, lastError: "Previous error");
+
+        _twitch.SetChannel("1000", "Title", "Game");
+
+        using (var client = await SignInAsync())
+        {
+            await _factory.WaitForSenderAsync();
+
+            var page = await NotificationForm.PressAsync(client, await NotificationForm.OpenAsync(client, Notifications.Address), nameof(Notifications.TestId), id);
+
+            Assert.True(NotificationForm.IsList(page));
+            Assert.Null(page.QuerySelector(".last-error"));
+
+            var message = Assert.Single(_factory.Discord.Messages);
+
+            Assert.StartsWith($"channels/{DiscordStubServer.GeneralId}/messages", message.Endpoint, StringComparison.Ordinal);
+
+            using (var content = JsonDocument.Parse(message.Content!))
+            {
+                var allowedMentions = content.RootElement.GetProperty("allowed_mentions");
+
+                Assert.Equal("[]", allowedMentions.GetProperty("parse").GetRawText());
+                Assert.False(allowedMentions.TryGetProperty("roles", out var roles) && roles.ValueKind == JsonValueKind.Array && roles.GetArrayLength() > 0);
+                Assert.False(allowedMentions.TryGetProperty("users", out var users) && users.ValueKind == JsonValueKind.Array && users.GetArrayLength() > 0);
+                Assert.Equal($"**Test message** – nobody is mentioned\n{text.Replace("{title}", "Title", StringComparison.Ordinal)}",
+                             content.RootElement.GetProperty("components")[0].GetProperty("content").GetString());
+            }
+
+            await using (var scope = _factory.Services.CreateAsyncScope())
+            {
+                Assert.False(await scope.ServiceProvider.GetRequiredService<PenguDbContext>()
+                                                        .TwitchStreams
+                                                        .AnyAsync(TestContext.Current.CancellationToken));
+            }
+        }
+    }
+
+    /// <summary>
+    /// When Twitch does not answer, the test message is sent with a title that describes itself
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task TestMessageDoesNotNeedTwitch()
+    {
+        var id = await AddNotificationAsync();
+
+        using (var client = await SignInAsync())
+        {
+            await _factory.WaitForSenderAsync();
+
+            _twitch.OnRequest = _ => Task.FromResult<HttpStatusCode?>(HttpStatusCode.ServiceUnavailable);
+
+            await NotificationForm.PressAsync(client, await NotificationForm.OpenAsync(client, Notifications.Address), nameof(Notifications.TestId), id);
+
+            var content = Assert.Single(_factory.Discord.Messages).Content;
+
+            Assert.Contains("### Title of the stream", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("Playing", content, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// The reason why a message could not be sent is shown at its notification, and text of Discord cannot change the page
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task LastErrorIsShown()
+    {
+        var id = await AddNotificationAsync();
+
+        await AddNotificationAsync("2000");
+
+        using (var client = await SignInAsync())
+        {
+            await _factory.WaitForSenderAsync();
+
+            _factory.Discord.FailMessages(DiscordStubServer.GeneralId, HttpStatusCode.BadRequest, 50035, "Invalid <b>form</b>");
+
+            var page = await NotificationForm.PressAsync(client, await NotificationForm.OpenAsync(client, Notifications.Address), nameof(Notifications.TestId), id);
+            var error = Assert.Single(page.QuerySelectorAll(".last-error"));
+
+            Assert.Equal("Last error: Discord rejected the message: Invalid <b>form</b>", error.TextContent);
+            Assert.Equal("Name1000", error.Closest("li")?.QuerySelector("h2 a")?.TextContent);
+        }
+    }
+
+    /// <summary>
     /// The button that deletes a notification is hidden behind a question that names the channel
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -556,7 +657,7 @@ public sealed class NotificationPagesTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// There is no page for an unknown notification, but deleting or saving one that was deleted meanwhile leads to the list
+    /// There is no page for an unknown notification, but deleting, testing or saving one that was deleted meanwhile leads to the list
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -578,6 +679,8 @@ public sealed class NotificationPagesTests : IAsyncLifetime
             await NotificationForm.PressAsync(client, outdatedPage, nameof(Notifications.DeleteId), id);
 
             Assert.True(NotificationForm.IsList(await NotificationForm.PressAsync(client, outdatedPage, nameof(Notifications.DeleteId), id)));
+            Assert.True(NotificationForm.IsList(await NotificationForm.PressAsync(client, outdatedPage, nameof(Notifications.TestId), id)));
+            Assert.Empty(_factory.Discord.Messages);
             Assert.True(NotificationForm.IsList(await NotificationForm.SubmitAsync(client, GetAddress(id), outdatedEditor)));
             Assert.Empty(await GetNotificationsAsync());
         }
@@ -643,8 +746,16 @@ public sealed class NotificationPagesTests : IAsyncLifetime
     /// <param name="mention">Who is mentioned</param>
     /// <param name="roleId">Mentioned role</param>
     /// <param name="text">Text</param>
+    /// <param name="isPaused">Value indicating whether the notification is paused</param>
+    /// <param name="lastError">Last error</param>
     /// <returns>ID</returns>
-    private async Task<int> AddNotificationAsync(string twitchUserId = "1000", ulong discordChannelId = DiscordStubServer.GeneralId, TwitchMention mention = TwitchMention.None, ulong? roleId = null, string text = "{streamer}\nis live")
+    private async Task<int> AddNotificationAsync(string twitchUserId = "1000",
+                                                 ulong discordChannelId = DiscordStubServer.GeneralId,
+                                                 TwitchMention mention = TwitchMention.None,
+                                                 ulong? roleId = null,
+                                                 string text = "{streamer}\nis live",
+                                                 bool isPaused = false,
+                                                 string? lastError = null)
     {
         var notification = new TwitchNotification
                            {
@@ -654,7 +765,9 @@ public sealed class NotificationPagesTests : IAsyncLifetime
                                DiscordChannelId = discordChannelId,
                                Mention = mention,
                                MentionRoleId = roleId,
-                               Text = text
+                               Text = text,
+                               IsPaused = isPaused,
+                               LastError = lastError
                            };
 
         await using (var scope = _factory.Services.CreateAsyncScope())

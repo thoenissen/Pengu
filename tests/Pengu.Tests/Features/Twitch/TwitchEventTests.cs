@@ -373,6 +373,15 @@ public class TwitchEventTests
             application.Twitch.OnRequest = null;
 
             await TwitchApplication.WaitAsync(async () => (await application.GetStreamsAsync()).Any(stream => stream.TwitchStreamId == "1"), "start recorded by the reconciliation");
+
+            // Only the event that was given up names its notification.
+            var notificationId = (await application.GetStreamsAsync()).Single(stream => stream.TwitchStreamId == "1").NotificationId;
+            var marks = await application.UseDatabaseAsync(context => context.TwitchEvents.Where(twitchEvent => twitchEvent.Type == "stream.online")
+                                                                                          .OrderBy(twitchEvent => twitchEvent.ReceivedAt)
+                                                                                          .Select(twitchEvent => twitchEvent.GivenUpNotificationId)
+                                                                                          .ToListAsync(TestContext.Current.CancellationToken));
+
+            Assert.Equal([null, notificationId], marks.Order());
         }
     }
 

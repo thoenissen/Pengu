@@ -52,6 +52,11 @@
                         <p class="warning">@warning</p>
                     }
 
+                    @if (notification.LastError != null)
+                    {
+                        <p class="warning last-error">Last error: @notification.LastError</p>
+                    }
+
                     <div class="actions">
                         <a class="button secondary" href="/twitch/@notification.Id">Edit</a>
                         @if (notification.IsPaused)
@@ -62,6 +67,7 @@
                         {
                             <button type="submit" class="button secondary" name="@nameof(PauseId)" value="@notification.Id">Pause</button>
                         }
+                        <button type="submit" class="button secondary" name="@nameof(TestId)" value="@notification.Id">Send test message</button>
                         <details>
                             <summary>Delete</summary>
                             <p>Delete the notification for @notification.DisplayName? Its recorded streams are deleted as well.</p>

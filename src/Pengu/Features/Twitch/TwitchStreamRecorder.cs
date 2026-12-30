@@ -118,7 +118,8 @@ public sealed class TwitchStreamRecorder
     }
 
     /// <summary>
-    /// Records a start and saves it together with the processed event
+    /// Records a start and saves it together with the processed event. A new record is announced afterwards; the origin of the
+    /// start decides until when.
     /// </summary>
     /// <param name="notification">Notification of the channel</param>
     /// <param name="twitchStreamId">ID of the stream</param>
@@ -142,9 +143,10 @@ public sealed class TwitchStreamRecorder
 
         if (isOutdated)
         {
-            startEvent?.ProcessedAt = _timeProvider.GetUtcNow();
-
-            await _context.SaveChangesAsync(cancellationToken);
+            if (startEvent != null)
+            {
+                await FinishRecordedStartAsync(last, twitchStreamId, startEvent, cancellationToken);
+            }
 
             return true;
         }
@@ -165,6 +167,11 @@ public sealed class TwitchStreamRecorder
 
         channel ??= await ReadChannelAsync(notification.TwitchUserId, cancellationToken);
 
+        // A stream that an event told about is announced as long as it is live.
+        DateTimeOffset? announcementDeadline = startEvent != null || await HasGivenUpStartAsync(notification.Id, twitchStreamId, cancellationToken)
+                                                   ? null
+                                                   : startedAt + _options.AnnouncementLimit;
+
         await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
         {
             if (last is { EndedAt: null })
@@ -172,30 +179,7 @@ public sealed class TwitchStreamRecorder
                 await EndPreviousAsync(last, storedEnd, cancellationToken);
             }
 
-            if (last != null && startedAt - (last.EndedAt ?? last.LastSeenLiveAt) <= _options.RestartTolerance)
-            {
-                last.TwitchStreamId = twitchStreamId;
-                last.LiveSince = startedAt;
-                last.LastSeenLiveAt = startedAt;
-                last.IsLive = true;
-                last.EndedAt = null;
-                last.Title = channel.Title;
-                last.Game = channel.GameName;
-            }
-            else
-            {
-                _context.TwitchStreams.Add(new TwitchStream
-                                           {
-                                               NotificationId = notification.Id,
-                                               TwitchStreamId = twitchStreamId,
-                                               StartedAt = startedAt,
-                                               LiveSince = startedAt,
-                                               LastSeenLiveAt = startedAt,
-                                               IsLive = true,
-                                               Title = channel.Title,
-                                               Game = channel.GameName
-                                           });
-            }
+            ContinueOrAddRecord(notification, last, twitchStreamId, startedAt, channel, announcementDeadline);
 
             startEvent?.ProcessedAt = _timeProvider.GetUtcNow();
 
@@ -346,6 +330,67 @@ public sealed class TwitchStreamRecorder
     }
 
     /// <summary>
+    /// Records a start in the latest record when the stream restarted shortly after its end, otherwise in a new one, without saving
+    /// </summary>
+    /// <param name="notification">Notification of the channel</param>
+    /// <param name="last">Latest record</param>
+    /// <param name="twitchStreamId">ID of the stream</param>
+    /// <param name="startedAt">Start</param>
+    /// <param name="channel">Title and game</param>
+    /// <param name="announcementDeadline">Time until which the stream can be announced, or <see langword="null"/> for no limit</param>
+    private void ContinueOrAddRecord(TwitchNotification notification, TwitchStream? last, string twitchStreamId, DateTimeOffset startedAt, TwitchChannel channel, DateTimeOffset? announcementDeadline)
+    {
+        if (last != null && startedAt - (last.EndedAt ?? last.LastSeenLiveAt) <= _options.RestartTolerance)
+        {
+            last.TwitchStreamId = twitchStreamId;
+            last.LiveSince = startedAt;
+            last.LastSeenLiveAt = startedAt;
+            last.IsLive = true;
+            last.EndedAt = null;
+            last.Title = channel.Title;
+            last.Game = channel.GameName;
+            last.AnnouncementDeadline = announcementDeadline;
+        }
+        else
+        {
+            _context.TwitchStreams.Add(new TwitchStream
+                                       {
+                                           NotificationId = notification.Id,
+                                           TwitchStreamId = twitchStreamId,
+                                           StartedAt = startedAt,
+                                           LiveSince = startedAt,
+                                           LastSeenLiveAt = startedAt,
+                                           IsLive = true,
+                                           Title = channel.Title,
+                                           Game = channel.GameName,
+                                           Announcement = TwitchAnnouncementState.Pending,
+                                           AnnouncementDeadline = announcementDeadline
+                                       });
+        }
+    }
+
+    /// <summary>
+    /// Marks the event of a start as processed that is outdated or that the reconciliation recorded already
+    /// </summary>
+    /// <param name="last">Latest record</param>
+    /// <param name="twitchStreamId">ID of the stream</param>
+    /// <param name="startEvent">Event</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task FinishRecordedStartAsync(TwitchStream? last, string twitchStreamId, TwitchEvent startEvent, CancellationToken cancellationToken)
+    {
+        // The reconciliation was faster, but the start came from an event after all.
+        if (last?.TwitchStreamId == twitchStreamId)
+        {
+            last.AnnouncementDeadline = null;
+        }
+
+        startEvent.ProcessedAt = _timeProvider.GetUtcNow();
+
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
     /// Ends the record before a new start is recorded
     /// </summary>
     /// <param name="stream">Record without an end</param>
@@ -379,6 +424,24 @@ public sealed class TwitchStreamRecorder
                                                 .ToListAsync(cancellationToken);
 
         return events.FirstOrDefault(twitchEvent => TryParseEvent(twitchEvent)?.Id == twitchStreamId);
+    }
+
+    /// <summary>
+    /// Checks whether the event of a start was received for a notification, but given up. The reconciliation then only does what
+    /// the event could not. An event that was processed does not count: it had no effect while the notification was paused, and
+    /// it can belong to an earlier notification of the channel, which announced the stream already.
+    /// </summary>
+    /// <param name="notificationId">ID of the notification</param>
+    /// <param name="twitchStreamId">ID of the stream</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns><see langword="true"/> when there is such an event</returns>
+    private async Task<bool> HasGivenUpStartAsync(int notificationId, string twitchStreamId, CancellationToken cancellationToken)
+    {
+        var events = await _context.TwitchEvents.AsNoTracking()
+                                                .Where(twitchEvent => twitchEvent.GivenUpNotificationId == notificationId && twitchEvent.Type == EventSubTypes.StreamOnline)
+                                                .ToListAsync(cancellationToken);
+
+        return events.Any(twitchEvent => TryParseEvent(twitchEvent)?.Id == twitchStreamId);
     }
 
     /// <summary>

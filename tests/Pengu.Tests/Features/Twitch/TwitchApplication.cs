@@ -40,6 +40,11 @@ public sealed class TwitchApplication : IAsyncDisposable
     private readonly string _connectionString;
 
     /// <summary>
+    /// REST API of Discord of every start
+    /// </summary>
+    private readonly List<DiscordRestClientStub> _discords = [];
+
+    /// <summary>
     /// Running application
     /// </summary>
     private PenguApplicationFactory? _factory;
@@ -99,6 +104,16 @@ public sealed class TwitchApplication : IAsyncDisposable
     /// Running application
     /// </summary>
     public PenguApplicationFactory Factory => _factory ?? throw new InvalidOperationException("The application is not running.");
+
+    /// <summary>
+    /// REST API of Discord of the running application
+    /// </summary>
+    public DiscordRestClientStub Discord => Factory.Discord;
+
+    /// <summary>
+    /// Requests that created a message, including the ones before a restart
+    /// </summary>
+    public IReadOnlyList<DiscordRequest> Messages => [.. _discords.SelectMany(discord => discord.Messages)];
 
     /// <summary>
     /// State of the connection
@@ -186,6 +201,7 @@ public sealed class TwitchApplication : IAsyncDisposable
                                          }
                    };
         _factory.Gateway.Server = Server;
+        _discords.Add(_factory.Discord);
 
         Assert.NotNull(_factory.Services);
     }
@@ -237,8 +253,17 @@ public sealed class TwitchApplication : IAsyncDisposable
     /// </summary>
     /// <param name="channel">User ID of the channel</param>
     /// <param name="isPaused">Value indicating whether the notification is paused</param>
+    /// <param name="discordChannelId">ID of the Discord channel, or <see langword="null"/> for <see cref="DiscordStubServer.GeneralId"/>; without a bot there is none</param>
+    /// <param name="mention">Who is mentioned</param>
+    /// <param name="roleId">Mentioned role</param>
+    /// <param name="text">Text</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    public async Task AddNotificationAsync(string channel, bool isPaused = false)
+    public async Task AddNotificationAsync(string channel,
+                                           bool isPaused = false,
+                                           ulong? discordChannelId = null,
+                                           TwitchMention mention = TwitchMention.None,
+                                           ulong? roleId = null,
+                                           string text = "{streamer} is live")
     {
         Twitch.SetChannel(channel, "Title", "Game");
 
@@ -249,7 +274,10 @@ public sealed class TwitchApplication : IAsyncDisposable
                                                                        TwitchUserId = channel,
                                                                        Login = $"login{channel}",
                                                                        DisplayName = $"Name{channel}",
-                                                                       Text = "{streamer} is live",
+                                                                       DiscordChannelId = discordChannelId ?? (Server == null ? 0 : DiscordStubServer.GeneralId),
+                                                                       Mention = mention,
+                                                                       MentionRoleId = roleId,
+                                                                       Text = text,
                                                                        IsPaused = isPaused
                                                                    });
 
@@ -295,6 +323,40 @@ public sealed class TwitchApplication : IAsyncDisposable
                                                                 .OrderBy(stream => stream.StartedAt)
                                                                 .ThenBy(stream => stream.Id)
                                                                 .ToListAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// Waits until a number of messages was created and nothing is left to announce, and asserts that no other one follows
+    /// </summary>
+    /// <param name="count">Number of messages, including the ones before a restart</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public async Task AssertMessagesAsync(int count)
+    {
+        await WaitAsync(() => Messages.Count >= count, $"{count} messages");
+        await SynchronizeAsync();
+
+        Assert.Equal(count, Messages.Count);
+    }
+
+    /// <summary>
+    /// Reads the reason why the last message for <see cref="Channel"/> could not be sent
+    /// </summary>
+    /// <returns>Reason, or <see langword="null"/> when there is none</returns>
+    public Task<string?> GetLastErrorAsync()
+    {
+        return UseDatabaseAsync(context => context.TwitchNotifications.Where(notification => notification.TwitchUserId == Channel)
+                                                                      .Select(notification => notification.LastError)
+                                                                      .SingleAsync(TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    /// Waits until the notification of <see cref="Channel"/> has an error
+    /// </summary>
+    /// <param name="error">Error, or <see langword="null"/> when there must be none</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task WaitForLastErrorAsync(string? error)
+    {
+        return WaitAsync(async () => await GetLastErrorAsync() == error, $"error {error ?? "none"}");
     }
 
     /// <summary>

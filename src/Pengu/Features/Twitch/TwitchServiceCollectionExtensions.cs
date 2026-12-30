@@ -21,6 +21,11 @@ public static class TwitchServiceCollectionExtensions
     {
         services.AddOptions<TwitchOptions>();
         services.AddHttpClient(TwitchTokenProvider.HttpClientName);
+        services.AddHttpClient(TwitchImageService.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler
+                                                          {
+                                                              AllowAutoRedirect = false
+                                                          });
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<TwitchTokenProvider>();
         services.AddSingleton<TwitchApiClient>();
@@ -32,6 +37,8 @@ public static class TwitchServiceCollectionExtensions
         services.AddScoped<TwitchNotificationService>();
         services.AddScoped<TwitchStreamRecorder>();
         services.AddScoped<TwitchReconciler>();
+        services.AddScoped<TwitchImageService>();
+        services.AddScoped<TwitchAnnouncer>();
         services.AddHostedService<EventSubService>();
         services.AddHostedService<TwitchEventService>();
 

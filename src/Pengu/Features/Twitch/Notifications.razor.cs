@@ -5,7 +5,7 @@ using Pengu.Infrastructure.Bot;
 namespace Pengu.Features.Twitch;
 
 /// <summary>
-/// Page that lists the notifications and pauses, resumes and deletes them
+/// Page that lists the notifications, pauses, resumes and deletes them and sends test messages
 /// </summary>
 public partial class Notifications
 {
@@ -51,6 +51,12 @@ public partial class Notifications
     public required TwitchNotificationService NotificationService { get; set; }
 
     /// <summary>
+    /// Sends the test messages
+    /// </summary>
+    [Inject]
+    public required TwitchAnnouncer Announcer { get; set; }
+
+    /// <summary>
     /// Reads the Twitch credentials
     /// </summary>
     [Inject]
@@ -87,6 +93,12 @@ public partial class Notifications
     public int? ResumeId { get; set; }
 
     /// <summary>
+    /// ID of the notification for which a test message is sent
+    /// </summary>
+    [SupplyParameterFromForm(FormName = FormName)]
+    public int? TestId { get; set; }
+
+    /// <summary>
     /// ID of the notification to delete
     /// </summary>
     [SupplyParameterFromForm(FormName = FormName)]
@@ -109,6 +121,11 @@ public partial class Notifications
         else if (ResumeId is { } resumeId)
         {
             await NotificationService.SetPausedAsync(resumeId, false, HttpContext.RequestAborted);
+        }
+        else if (TestId is { } testId)
+        {
+            // The result is stored before the page is opened again, so it shows a failure.
+            await Announcer.SendTestAsync(testId, HttpContext.RequestAborted);
         }
         else if (DeleteId is { } deleteId)
         {

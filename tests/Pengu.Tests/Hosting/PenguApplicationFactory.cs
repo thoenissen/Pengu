@@ -308,6 +308,7 @@ public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
                                                   options.TokenAddress = new Uri($"http://{UnreachableAddress}/token");
                                                   options.ApiAddress = new Uri($"http://{UnreachableAddress}/");
                                                   options.EventSubAddress = new Uri($"ws://{UnreachableAddress}/");
+                                                  options.PreviewAddress = new Uri($"http://{UnreachableAddress}/");
                                               });
         }
 

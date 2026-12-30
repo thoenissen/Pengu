@@ -23,7 +23,12 @@ public sealed class TwitchOptions
     public Uri EventSubAddress { get; set; } = new("wss://eventsub.wss.twitch.tv/ws");
 
     /// <summary>
-    /// Longest duration of a request
+    /// Base address of the preview images
+    /// </summary>
+    public Uri PreviewAddress { get; set; } = new("https://static-cdn.jtvnw.net/previews-ttv/");
+
+    /// <summary>
+    /// Longest duration of a request to the Twitch API
     /// </summary>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
@@ -111,6 +116,22 @@ public sealed class TwitchOptions
     /// Time after the end of a stream during which a new one continues its record
     /// </summary>
     public TimeSpan RestartTolerance { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Time after a start during which a stream that no event told about is announced, and after which Twitch has to confirm that a
+    /// stream is still live before it is announced
+    /// </summary>
+    public TimeSpan AnnouncementLimit { get; set; } = TimeSpan.FromMinutes(15);
+
+    /// <summary>
+    /// Longest duration of the request that sends a message to Discord
+    /// </summary>
+    public TimeSpan MessageTimeout { get; set; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>
+    /// Longest duration of the request that checks whether an image exists
+    /// </summary>
+    public TimeSpan ImageTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     #endregion // Properties
 }

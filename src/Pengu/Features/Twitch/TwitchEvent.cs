@@ -35,5 +35,11 @@ public sealed class TwitchEvent
     /// </summary>
     public DateTimeOffset? ProcessedAt { get; set; }
 
+    /// <summary>
+    /// ID of the notification, which may not exist anymore, for which the event was given up without an effect, or
+    /// <see langword="null"/> for every other event
+    /// </summary>
+    public int? GivenUpNotificationId { get; set; }
+
     #endregion // Properties
 }
