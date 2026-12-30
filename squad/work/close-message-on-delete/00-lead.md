@@ -22,4 +22,4 @@ None yet.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer to answer the two open questions of `01-planner.md`; then the plan reviewer runs (after a plan revision if an answer differs from the recommendation).
