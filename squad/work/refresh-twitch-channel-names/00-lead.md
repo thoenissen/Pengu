@@ -23,4 +23,4 @@ None yet.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Plan reviewer reviews `01-planner.md` and writes `02-plan-reviewer.md`.
