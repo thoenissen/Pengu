@@ -107,6 +107,25 @@ public sealed class TwitchApiClientTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// A game is found by a name with characters that have a meaning in an address, and an unknown one is no failure
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task GameIsFoundByName()
+    {
+        const string name = "Command & Conquer: Red Alert + Ünïcode #1 100%?";
+
+        var game = await Client.GetGameAsync(_credentials, name, TestContext.Current.CancellationToken);
+
+        Assert.Equal(name, game?.Name);
+        Assert.EndsWith("/{width}x{height}.jpg", game?.BoxArtUrl, StringComparison.Ordinal);
+
+        _twitch.KnowsGames = false;
+
+        Assert.Null(await Client.GetGameAsync(_credentials, name, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
     /// A token that Twitch does not accept anymore is replaced once
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

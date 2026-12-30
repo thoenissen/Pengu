@@ -105,6 +105,7 @@ Twitch pushes changes through **EventSub**. The application receives them over a
 - On startup, after every new session, after a change of the Twitch settings, after a notification was added, paused, resumed or deleted, and once per hour, the application reconciles: it restores missing or revoked subscriptions, removes orphaned ones of its own conduit and compares the live state once. This recovers events missed during a downtime or an interruption, because Twitch does not send them again. This is a safety net, not the detection.
 - Twitch does not tell the time of an end that was missed, so the reconciliation records it as unknown.
 - When a session, a subscription or a stream was new, and after a notification was added, paused, resumed or deleted, the reconciliation is repeated after five minutes, because the Twitch API can still answer with an earlier state.
+- The reconciliation also runs five minutes after every stream start that comes from an event, because the Twitch API can still answer with the previous title and game at the start.
 
 ### 6.3 Message
 
@@ -121,6 +122,8 @@ The message uses Components V2:
 
 - Times are Discord timestamps, which every client shows in its own time zone.
 - Only the configured mention may notify somebody. Titles and names never trigger a mention.
+- Titles and names are shown as plain text; characters that format a text in Discord have no effect in them.
+- A game, box art or preview image that is missing is left out. Twitch usually has no preview image in the first minutes of a stream.
 - The preview image gets a changing query parameter, because Discord caches images by address.
 
 ### 6.4 Life cycle
@@ -134,13 +137,19 @@ The message uses Components V2:
 | Stream restarts within ten minutes of its end | The same message continues; no new mention. When the end is unknown, the ten minutes count from the last time the stream was known to be live |
 
 - A stream is announced at most once, also across restarts of the application.
-- A stream that is discovered by the reconciliation or by adding a channel is only announced when it started less than 15 minutes ago.
+- A start that came from an event is announced as long as the stream is live, also when the announcement is delayed, for example by an outage of Discord or Twitch or by a restart. This includes a start whose event could not be processed and that the reconciliation recorded instead; the application knows such an event for one day. More than 15 minutes after the start, Twitch is asked first whether the stream is still live.
+- A stream that is discovered by the reconciliation or by adding a channel is only announced when it started less than 15 minutes ago. This also applies to repeated attempts and to a restart that the reconciliation discovers.
+- An event that is processed while the notification is paused has no effect. When its stream is still live after resuming, the rule for discovered streams applies.
+- When it is unknown whether Discord created the message, it is not sent again, and the error is shown at the notification.
+- Only a failure that passes by itself, such as a missing connection to Discord or a rate limit, is repeated. When Discord rejects the announcement, for example because of a missing permission or a missing Discord channel, or when the bot is not a member of the server anymore, it is not sent again, also not after the cause was corrected. The next announcement is that of the next stream; a restart within ten minutes belongs to the same stream.
 - When a message was deleted in Discord, it is not sent again.
 - When a message cannot be sent, for example because of missing permissions, the web interface shows the error at the notification.
 
 ### 6.5 Test message
 
-The web interface can send a test message for every notification. It is marked as a test and mentions nobody.
+The web interface can send a test message for every notification. It is marked as a test and mentions nobody. It can also be sent while the notification is paused.
+
+It contains the configured text without the mention, the current title and game of the channel, which Twitch also tells while the channel is offline, the images that exist, and the current time as the start. When Twitch does not answer, it shows a placeholder as the title and no game. It does not record a stream. An error is shown at the notification like the one of an announcement, and success clears it.
 
 ## 7. Web Interface
 
@@ -161,8 +170,8 @@ Discord channels and roles are chosen from lists that the bot provides, never by
 |---|---|
 | Setting | Key and value; secrets encrypted; also holds the ID of the Twitch conduit, which is not editable |
 | Twitch notification | Twitch user ID, login and display name, Discord channel, mention, text, paused, last error |
-| Stream | Notification, Twitch stream ID, title, game, start, start after the last restart, whether it is live, last time it was known to be live, end (empty while it is live and when it was missed), Discord channel and message ID |
-| Twitch event | Message ID, type, content, received and processed time; deleted after one day |
+| Stream | Notification, Twitch stream ID, title, game, start, start after the last restart, whether it is live, last time it was known to be live, end (empty while it is live and when it was missed), state of the announcement and its deadline (empty when the start came from an event), Discord channel and message ID |
+| Twitch event | Message ID, type, content, received and processed time, notification for which it was given up (empty for every other event); deleted after one day |
 
 Twitch channels are identified by their user ID, because the login name can change. Times are stored in UTC.
 

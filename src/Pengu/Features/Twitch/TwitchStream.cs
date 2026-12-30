@@ -58,6 +58,17 @@ public sealed class TwitchStream
     public DateTimeOffset? EndedAt { get; set; }
 
     /// <summary>
+    /// State of the announcement; a restart that continues the record does not change it
+    /// </summary>
+    public TwitchAnnouncementState Announcement { get; set; }
+
+    /// <summary>
+    /// Time until which the announcement can be sent, or <see langword="null"/> when an event told about the latest start, because
+    /// the stream is then announced as long as it is live
+    /// </summary>
+    public DateTimeOffset? AnnouncementDeadline { get; set; }
+
+    /// <summary>
     /// ID of the Discord channel that contains the message
     /// </summary>
     public ulong? DiscordChannelId { get; set; }

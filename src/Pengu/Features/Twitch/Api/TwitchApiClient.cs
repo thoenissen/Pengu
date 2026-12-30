@@ -296,6 +296,20 @@ public sealed class TwitchApiClient
     }
 
     /// <summary>
+    /// Looks a game up by its exact name
+    /// </summary>
+    /// <param name="credentials">Credentials</param>
+    /// <param name="name">Name</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Game, or <see langword="null"/> when Twitch does not know the name</returns>
+    public async Task<TwitchGame?> GetGameAsync(TwitchCredentials credentials, string name, CancellationToken cancellationToken)
+    {
+        var page = await SendAsync<TwitchPage<TwitchGame>>(credentials, HttpMethod.Get, $"games?name={Uri.EscapeDataString(name)}", null, cancellationToken);
+
+        return page.Data.FirstOrDefault();
+    }
+
+    /// <summary>
     /// Creates the exception for an answer that is not successful
     /// </summary>
     /// <param name="method">Method of the request</param>

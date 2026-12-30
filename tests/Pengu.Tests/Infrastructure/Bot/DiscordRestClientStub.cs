@@ -82,9 +82,39 @@ public sealed class DiscordRestClientStub : IRestClient
                                                                          [MemberId] = 0
                                                                      });
 
+    /// <summary>
+    /// Created messages
+    /// </summary>
+    private readonly ConcurrentQueue<DiscordRequest> _messages = new();
+
+    /// <summary>
+    /// Creates the answer to a message by the ID of the channel; missing when the message is created
+    /// </summary>
+    private readonly ConcurrentDictionary<ulong, Func<RestResponse>> _messageFailures = new();
+
+    /// <summary>
+    /// ID of the last created message
+    /// </summary>
+    private long _lastMessageId = 700000000000001000;
+
     #endregion // Fields
 
     #region Properties
+
+    /// <summary>
+    /// Requests that created a message, in their order
+    /// </summary>
+    public IReadOnlyList<DiscordRequest> Messages => [.. _messages];
+
+    /// <summary>
+    /// ID of the last created message
+    /// </summary>
+    public ulong LastMessageId => (ulong)Interlocked.Read(ref _lastMessageId);
+
+    /// <summary>
+    /// Headers of the answer to a created message
+    /// </summary>
+    public IReadOnlyDictionary<string, string> MessageHeaders { get; set; } = new Dictionary<string, string>();
 
     /// <summary>
     /// Received requests in their order
@@ -141,6 +171,70 @@ public sealed class DiscordRestClientStub : IRestClient
     }
 
     /// <summary>
+    /// Rejects the messages in a channel
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    /// <param name="status">Status</param>
+    /// <param name="code">Error code of Discord</param>
+    /// <param name="message">Reason</param>
+    public void FailMessages(ulong channelId, HttpStatusCode status, int code = 0, string message = "Failed")
+    {
+        _messageFailures[channelId] = () => CreateResponse(status, $$"""{"message":"{{message}}","code":{{code}}}""");
+    }
+
+    /// <summary>
+    /// Rejects the messages in a channel because of a rate limit
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    /// <param name="seconds">Seconds after which the client may try again</param>
+    public void LimitMessages(ulong channelId, int seconds)
+    {
+        _messageFailures[channelId] = () => CreateResponse(HttpStatusCode.TooManyRequests,
+                                                           $$"""{"message":"You are being rate limited.","retry_after":{{seconds}},"global":false}""",
+                                                           new Dictionary<string, string>
+                                                           {
+                                                               ["Retry-After"] = $"{seconds}"
+                                                           });
+    }
+
+    /// <summary>
+    /// Fails the requests that create a message in a channel without an answer
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    /// <param name="exception">Exception</param>
+    public void FailMessages(ulong channelId, Exception exception)
+    {
+        _messageFailures[channelId] = () => throw exception;
+    }
+
+    /// <summary>
+    /// Fails the requests that create a message in a channel as if Discord could not be reached
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    public void DisconnectMessages(ulong channelId)
+    {
+        FailMessages(channelId, new HttpRequestException(HttpRequestError.ConnectionError, "Simulated failure"));
+    }
+
+    /// <summary>
+    /// Creates the messages in a channel again
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    public void AcceptMessages(ulong channelId)
+    {
+        _messageFailures.TryRemove(channelId, out _);
+    }
+
+    /// <summary>
+    /// Counts the requests that create a message, including the failed ones
+    /// </summary>
+    /// <returns>Number of requests</returns>
+    public int CountMessageRequests()
+    {
+        return _requests.Count(request => GetMessageChannel(request) != null);
+    }
+
+    /// <summary>
     /// Counts the requests that read a member
     /// </summary>
     /// <returns>Number of requests</returns>
@@ -180,6 +274,32 @@ public sealed class DiscordRestClientStub : IRestClient
     internal static string CreateUser(ulong userId)
     {
         return $$"""{"id":"{{userId}}","username":"user-{{userId}}","discriminator":"0","avatar":null}""";
+    }
+
+    /// <summary>
+    /// Creates an answer
+    /// </summary>
+    /// <param name="status">Status</param>
+    /// <param name="content">JSON</param>
+    /// <param name="headers">Headers, or <see langword="null"/> for none</param>
+    /// <returns>Answer</returns>
+    private static RestResponse CreateResponse(HttpStatusCode status, string content, IReadOnlyDictionary<string, string>? headers = null)
+    {
+        return new RestResponse(status,
+                                new Dictionary<string, string>(headers ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase),
+                                new MemoryStream(Encoding.UTF8.GetBytes(content)));
+    }
+
+    /// <summary>
+    /// Determines the channel in which a request creates a message
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <returns>ID of the channel, or <see langword="null"/> for every other request</returns>
+    private static ulong? GetMessageChannel(DiscordRequest request)
+    {
+        return request.Method == "POST" && request.Endpoint.Split('?')[0].Split('/') is ["channels", var channelId, "messages"]
+                   ? ulong.Parse(channelId, CultureInfo.InvariantCulture)
+                   : null;
     }
 
     /// <summary>
@@ -252,6 +372,28 @@ public sealed class DiscordRestClientStub : IRestClient
     }
 
     /// <summary>
+    /// Creates a message unless the channel fails
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <param name="channelId">ID of the channel</param>
+    /// <returns>Answer</returns>
+    private RestResponse CreateMessage(DiscordRequest request, ulong channelId)
+    {
+        if (_messageFailures.TryGetValue(channelId, out var createFailure))
+        {
+            return createFailure();
+        }
+
+        var id = Interlocked.Increment(ref _lastMessageId);
+
+        _messages.Enqueue(request);
+
+        return CreateResponse(HttpStatusCode.OK,
+                              $$"""{"id":"{{id}}","channel_id":"{{channelId}}","author":{{CreateUser(ApplicationId)}},"content":"","timestamp":"2024-01-01T00:00:00+00:00","tts":false,"mention_everyone":false,"mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"pinned":false,"type":0,"flags":32768}""",
+                              MessageHeaders);
+    }
+
+    /// <summary>
     /// Answers a request
     /// </summary>
     /// <param name="request">Request</param>
@@ -268,14 +410,17 @@ public sealed class DiscordRestClientStub : IRestClient
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }
 
+        if (GetMessageChannel(request) is { } channelId)
+        {
+            return CreateMessage(request, channelId);
+        }
+
         var answer = FailureStatus == null
                          ? CreateAnswer(request)
                          : "{}";
         var status = FailureStatus ?? (answer == null ? HttpStatusCode.NotFound : HttpStatusCode.OK);
 
-        return new RestResponse(status,
-                                new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase),
-                                new MemoryStream(Encoding.UTF8.GetBytes(answer ?? """{"message":"Unknown","code":10004}""")));
+        return CreateResponse(status, answer ?? """{"message":"Unknown","code":10004}""");
     }
 
     #endregion // Methods

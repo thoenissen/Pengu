@@ -26,5 +26,23 @@ public static class DiscordRequestOptions
                };
     }
 
+    /// <summary>
+    /// Creates options for a request that is sent at most once and fails at once at a rate limit
+    /// </summary>
+    /// <param name="cancellationToken">Ends the request</param>
+    /// <returns>Options of the request</returns>
+    /// <remarks>
+    /// This is for a caller that has to know whether something was sent and that repeats the request itself. Waiting for a rate
+    /// limit could end with the cancellation, which looks as if the request had been sent.
+    /// </remarks>
+    public static RequestOptions CreateWithoutWaiting(CancellationToken cancellationToken)
+    {
+        return new RequestOptions
+               {
+                   CancelToken = cancellationToken,
+                   RetryMode = RetryMode.AlwaysFail
+               };
+    }
+
     #endregion // Methods
 }

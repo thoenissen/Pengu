@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 using Pengu.Features.Twitch;
+using Pengu.Features.Twitch.Api;
+using Pengu.Infrastructure.Database;
 using Pengu.Tests.Infrastructure.Database;
 
 namespace Pengu.Tests.Features.Twitch;
@@ -303,6 +306,166 @@ public class TwitchStreamRecorderTests
 
             await TwitchApplication.WaitAsync(async () => (await application.GetStreamsAsync()).Count == 2, "new record");
             await AssertReplacedAsync(application, null);
+        }
+    }
+
+    /// <summary>
+    /// A new record is announced as long as the stream is live when its start came from an event, also from one that was given up.
+    /// Otherwise it is only announced until 15 minutes after the start.
+    /// </summary>
+    /// <param name="origin">Origin of the start</param>
+    /// <param name="hasDeadline">Value indicating whether the announcement has a deadline</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(StartOrigin.Event, false)]
+    [InlineData(StartOrigin.GivenUpEvent, false)]
+    [InlineData(StartOrigin.EventOfOtherStream, true)]
+    [InlineData(StartOrigin.EventOfOtherNotification, true)]
+    [InlineData(StartOrigin.ProcessedEvent, true)]
+    [InlineData(StartOrigin.Discovery, true)]
+    public async Task OriginDecidesAboutDeadline(StartOrigin origin, bool hasDeadline)
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            application.Start();
+
+            await application.AddNotificationAsync(TwitchApplication.Channel);
+
+            var startedAt = application.Now.AddHours(-1);
+
+            await RecordStartAsync(application, "1", startedAt, origin);
+
+            var stream = Assert.Single(await application.GetStreamsAsync());
+
+            Assert.Equal((TwitchAnnouncementState.Pending, hasDeadline ? startedAt.AddMinutes(15) : null), (stream.Announcement, stream.AnnouncementDeadline));
+        }
+    }
+
+    /// <summary>
+    /// A restart that continues the record keeps the state of the announcement, and its origin replaces the previous deadline
+    /// </summary>
+    /// <param name="hadDeadline">Value indicating whether the announcement had a deadline before</param>
+    /// <param name="origin">Origin of the restart</param>
+    /// <param name="hasDeadline">Value indicating whether the announcement has a deadline afterwards</param>
+    /// <param name="state">State of the announcement</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false, StartOrigin.Event, false, TwitchAnnouncementState.Pending)]
+    [InlineData(false, StartOrigin.GivenUpEvent, false, TwitchAnnouncementState.Pending)]
+    [InlineData(false, StartOrigin.Discovery, true, TwitchAnnouncementState.Pending)]
+    [InlineData(true, StartOrigin.Event, false, TwitchAnnouncementState.Pending)]
+    [InlineData(true, StartOrigin.GivenUpEvent, false, TwitchAnnouncementState.Pending)]
+    [InlineData(true, StartOrigin.Discovery, true, TwitchAnnouncementState.Pending)]
+    [InlineData(false, StartOrigin.Event, false, TwitchAnnouncementState.Sent)]
+    [InlineData(false, StartOrigin.Event, false, TwitchAnnouncementState.None)]
+    public async Task RestartReplacesDeadline(bool hadDeadline, StartOrigin origin, bool hasDeadline, TwitchAnnouncementState state)
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            application.Start();
+
+            await application.AddNotificationAsync(TwitchApplication.Channel);
+
+            var firstStart = application.Now.AddHours(-2);
+            var restart = firstStart.AddMinutes(9);
+
+            await RecordStartAsync(application, "1", firstStart, hadDeadline ? StartOrigin.Discovery : StartOrigin.Event);
+
+            Assert.Equal(hadDeadline, Assert.Single(await application.GetStreamsAsync()).AnnouncementDeadline != null);
+
+            await application.UseDatabaseAsync(context => context.TwitchStreams.ExecuteUpdateAsync(setters => setters.SetProperty(stream => stream.Announcement, state)
+                                                                                                                     .SetProperty(stream => stream.IsLive, false),
+                                                                                                   TestContext.Current.CancellationToken));
+            await RecordStartAsync(application, "2", restart, origin);
+
+            var stream = Assert.Single(await application.GetStreamsAsync());
+
+            Assert.Equal("2", stream.TwitchStreamId);
+            Assert.Equal((state, hasDeadline ? restart.AddMinutes(15) : null), (stream.Announcement, stream.AnnouncementDeadline));
+        }
+    }
+
+    /// <summary>
+    /// The event of a stream that the reconciliation recorded before removes the deadline, but only when it is the latest stream
+    /// </summary>
+    /// <param name="streamId">ID of the stream of the event</param>
+    /// <param name="hasDeadline">Value indicating whether the deadline is kept</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("1", false)]
+    [InlineData("0", true)]
+    public async Task LateEventRemovesDeadline(string streamId, bool hasDeadline)
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            application.Start();
+
+            await application.AddNotificationAsync(TwitchApplication.Channel);
+            await RecordStartAsync(application, "1", application.Now, StartOrigin.Discovery);
+            await RecordStartAsync(application, streamId, streamId == "1" ? application.Now : application.Now.AddMinutes(-1), StartOrigin.Event);
+
+            var stream = Assert.Single(await application.GetStreamsAsync());
+
+            Assert.Equal(("1", TwitchAnnouncementState.Pending, hasDeadline), (stream.TwitchStreamId, stream.Announcement, stream.AnnouncementDeadline != null));
+        }
+    }
+
+    /// <summary>
+    /// Records a start directly
+    /// </summary>
+    /// <param name="application">Application</param>
+    /// <param name="streamId">ID of the stream</param>
+    /// <param name="startedAt">Start</param>
+    /// <param name="origin">Origin of the start</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private static async Task RecordStartAsync(TwitchApplication application, string streamId, DateTimeOffset startedAt, StartOrigin origin)
+    {
+        await using (var scope = application.Factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<PenguDbContext>();
+            var notification = await context.TwitchNotifications.AsNoTracking()
+                                                                .SingleAsync(TestContext.Current.CancellationToken);
+            TwitchEvent? startEvent = null;
+
+            if (origin != StartOrigin.Discovery)
+            {
+                var eventStreamId = origin == StartOrigin.EventOfOtherStream ? $"other than {streamId}" : streamId;
+                int? givenUpNotificationId = origin switch
+                                             {
+                                                 StartOrigin.GivenUpEvent or StartOrigin.EventOfOtherStream => notification.Id,
+                                                 StartOrigin.EventOfOtherNotification => notification.Id + 1,
+                                                 _ => null
+                                             };
+
+                // The running service must not process the event itself.
+                startEvent = new TwitchEvent
+                             {
+                                 MessageId = $"{Guid.NewGuid()}",
+                                 Type = "stream.online",
+                                 Content = TwitchMessages.CreateNotification("stream.online", application.Now, TwitchMessages.CreateStart(TwitchApplication.Channel, eventStreamId, startedAt)),
+                                 ReceivedAt = application.Now,
+                                 ProcessedAt = application.Now,
+                                 GivenUpNotificationId = givenUpNotificationId
+                             };
+
+                context.TwitchEvents.Add(startEvent);
+
+                await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+            }
+
+            Assert.True(await scope.ServiceProvider.GetRequiredService<TwitchStreamRecorder>()
+                                                   .StartAsync(notification,
+                                                               streamId,
+                                                               startedAt,
+                                                               false,
+                                                               new TwitchChannel
+                                                               {
+                                                                   BroadcasterId = TwitchApplication.Channel,
+                                                                   Title = "Title",
+                                                                   GameName = "Game"
+                                                               },
+                                                               origin == StartOrigin.Event ? startEvent : null,
+                                                               TestContext.Current.CancellationToken));
         }
     }
 

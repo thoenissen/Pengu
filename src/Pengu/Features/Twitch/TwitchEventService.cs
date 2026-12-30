@@ -9,10 +9,11 @@ using Pengu.Infrastructure.Database;
 namespace Pengu.Features.Twitch;
 
 /// <summary>
-/// Processes the stored events and runs the reconciliation
+/// Processes the stored events, runs the reconciliation and announces the streams
 /// </summary>
 /// <remarks>
-/// Both run in one loop, so they never change a stream at the same time.
+/// All of it runs in one loop, so a stream is never changed at the same time. Announcing is the last step, because the
+/// reconciliation closes the records of streams that ended during a downtime.
 /// </remarks>
 public sealed class TwitchEventService : BackgroundService
 {
@@ -75,6 +76,11 @@ public sealed class TwitchEventService : BackgroundService
     private int _reconciliationFailures;
 
     /// <summary>
+    /// Passes in a row after which an announcement has to be repeated
+    /// </summary>
+    private int _announcementFailures;
+
+    /// <summary>
     /// Value indicating whether the reconciliation has to be repeated after it was completed
     /// </summary>
     private bool _isFollowUpRequired;
@@ -88,6 +94,12 @@ public sealed class TwitchEventService : BackgroundService
     /// Next regular reconciliation or next attempt of a failed one in milliseconds since the start of the system
     /// </summary>
     private long _nextReconciliation;
+
+    /// <summary>
+    /// Time at which an announcement has to be repeated in milliseconds since the start of the system, or <see langword="null"/>
+    /// when none waits. It only wakes the loop; every pass announces what is due.
+    /// </summary>
+    private long? _nextAnnouncementAttempt;
 
     #endregion // Fields
 
@@ -220,13 +232,21 @@ public sealed class TwitchEventService : BackgroundService
             {
                 case EventSubTypes.StreamOnline when content.Type == TwitchStreamRecorder.LiveType:
                     {
-                        return await recorder.StartAsync(notification,
-                                                         GetValue(content.Id),
-                                                         content.StartedAt ?? throw new JsonException("The event contains no start."),
-                                                         _timeProvider.GetUtcNow() - twitchEvent.ReceivedAt < _options.EventOrderTolerance,
-                                                         null,
-                                                         twitchEvent,
-                                                         cancellationToken);
+                        var isRecorded = await recorder.StartAsync(notification,
+                                                                   GetValue(content.Id),
+                                                                   content.StartedAt ?? throw new JsonException("The event contains no start."),
+                                                                   _timeProvider.GetUtcNow() - twitchEvent.ReceivedAt < _options.EventOrderTolerance,
+                                                                   null,
+                                                                   twitchEvent,
+                                                                   cancellationToken);
+
+                        if (isRecorded)
+                        {
+                            // At the start of a stream, Twitch can still answer with the previous title and game.
+                            _followUps.Add(GetTimeAfter(_options.FollowUpDelay));
+                        }
+
+                        return isRecorded;
                     }
 
                 case EventSubTypes.StreamOffline:
@@ -303,7 +323,8 @@ public sealed class TwitchEventService : BackgroundService
     }
 
     /// <summary>
-    /// Marks an event as processed without applying it and leaves its effect to the reconciliation
+    /// Marks an event as processed without applying it and leaves its effect to the reconciliation, which has to know that the
+    /// event was received for the notification
     /// </summary>
     /// <param name="twitchEvent">Event</param>
     /// <param name="cancellationToken">Cancellation token</param>
@@ -327,10 +348,15 @@ public sealed class TwitchEventService : BackgroundService
 
         await using (var scope = _scopeFactory.CreateAsyncScope())
         {
-            await scope.ServiceProvider.GetRequiredService<PenguDbContext>()
-                                       .TwitchEvents
-                                       .Where(storedEvent => storedEvent.MessageId == twitchEvent.MessageId)
-                                       .ExecuteUpdateAsync(setters => setters.SetProperty(storedEvent => storedEvent.ProcessedAt, now), cancellationToken);
+            var context = scope.ServiceProvider.GetRequiredService<PenguDbContext>();
+            var notificationId = await context.TwitchNotifications.Where(notification => notification.TwitchUserId == twitchUserId)
+                                                                  .Select(notification => (int?)notification.Id)
+                                                                  .SingleOrDefaultAsync(cancellationToken);
+
+            await context.TwitchEvents.Where(storedEvent => storedEvent.MessageId == twitchEvent.MessageId)
+                                      .ExecuteUpdateAsync(setters => setters.SetProperty(storedEvent => storedEvent.ProcessedAt, now)
+                                                                            .SetProperty(storedEvent => storedEvent.GivenUpNotificationId, notificationId),
+                                                          cancellationToken);
         }
 
         _eventFailures = 0;
@@ -405,6 +431,40 @@ public sealed class TwitchEventService : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Announces the streams that are due and schedules the next attempt when one has to be repeated
+    /// </summary>
+    /// <param name="stoppingToken">Cancelled when the application stops</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task AnnounceAsync(CancellationToken stoppingToken)
+    {
+        var isRetryRequired = true;
+
+        try
+        {
+            await using (var scope = _scopeFactory.CreateAsyncScope())
+            {
+                isRetryRequired = await scope.ServiceProvider.GetRequiredService<TwitchAnnouncer>()
+                                                             .AnnounceAsync(stoppingToken);
+            }
+        }
+        catch (Exception exception) when (stoppingToken.IsCancellationRequested == false)
+        {
+            _logger.LogWarning(exception, "The live streams could not be announced.");
+        }
+
+        if (isRetryRequired)
+        {
+            _announcementFailures++;
+            _nextAnnouncementAttempt = GetTimeAfter(TwitchFailures.GetDelay(_options.MinimumRetryDelay, _options.MaximumRetryDelay, _announcementFailures));
+        }
+        else
+        {
+            _announcementFailures = 0;
+            _nextAnnouncementAttempt = null;
+        }
+    }
+
     #endregion // Methods
 
     #region BackgroundService
@@ -416,8 +476,9 @@ public sealed class TwitchEventService : BackgroundService
         {
             await ProcessEventsAsync(stoppingToken);
             await ReconcileAsync(stoppingToken);
+            await AnnounceAsync(stoppingToken);
 
-            var next = Math.Min(GetNextReconciliation(), _nextEventAttempt ?? long.MaxValue);
+            var next = Math.Min(GetNextReconciliation(), Math.Min(_nextEventAttempt ?? long.MaxValue, _nextAnnouncementAttempt ?? long.MaxValue));
 
             await _signals.WaitForProcessingAsync(TimeSpan.FromMilliseconds(Math.Max(0, next - Environment.TickCount64)), stoppingToken);
         }

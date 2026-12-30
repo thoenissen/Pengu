@@ -54,7 +54,27 @@ The page warns when the bot lacks a permission in the selected Discord channel. 
 2. *Send Messages*
 3. *Mention Everyone*, which is only needed for `@everyone` and for a role that not everybody can mention
 
-The notification is saved in any case. Grant the permission to the bot or its role in the permissions of the Discord channel or in the server settings. The invitation in [discord.md](discord.md#invite-the-bot) does not grant these permissions; they are only needed once Pengu sends announcements.
+The notification is saved in any case. Grant the permission to the bot or its role in the permissions of the Discord channel or in the server settings, see [discord.md](discord.md#invite-the-bot).
+
+Without *Mention Everyone*, Discord accepts the message, but it notifies nobody.
+
+### Announcements
+
+When a stream starts, Pengu sends one message with the mention, the text, the title, the game with its box art, a preview image, the start and a button that leads to the channel. What Twitch does not provide is left out. This often applies to the preview image, which does not exist in the first minutes of a stream.
+
+Usually the message follows within seconds. These are the exceptions:
+
+- While Discord is not reachable, Pengu tries again until the message is sent or the stream has ended. For the streams of the next point it stops 15 minutes after their start.
+- A stream that started while Pengu was not running or before its channel was added or resumed is only announced when it started less than 15 minutes ago.
+- A stream that restarts within ten minutes of its end does not get another message.
+- When Discord rejects the message, for example because of a missing permission, a deleted Discord channel or because the bot was removed from the server, it is not sent later. This also applies when the cause is corrected or the bot is invited again while the stream is live. The next stream is announced again.
+- When Discord does not confirm the message, it may exist already, so it is not sent again.
+
+### Test message and last error
+
+*Send test message* sends a message with the current title and game of the channel. It is marked as a test, mentions nobody and can also be sent for a paused notification.
+
+When a message could not be sent, the page shows the *last error* at its notification. After correcting the cause, send a test message: it confirms the correction and clears the error. Otherwise the error stays until the next message succeeds; editing the notification does not clear it.
 
 ## State of the connection
 

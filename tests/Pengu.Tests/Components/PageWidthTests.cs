@@ -98,7 +98,7 @@ public class PageWidthTests
     #region Methods
 
     /// <summary>
-    /// No page needs horizontal scrolling on a narrow screen, even with the longest names that Discord and Twitch allow
+    /// No page needs horizontal scrolling on a narrow screen, even with the longest names that Discord and Twitch allow and a long error
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -127,7 +127,7 @@ public class PageWidthTests
     }
 
     /// <summary>
-    /// Stores a notification with a live stream and the longest names
+    /// Stores a notification with a live stream, the longest names and an error
     /// </summary>
     /// <param name="services">Services of the application</param>
     /// <returns>ID of the notification</returns>
@@ -141,7 +141,8 @@ public class PageWidthTests
                                DiscordChannelId = DiscordStubServer.GeneralId,
                                Mention = TwitchMention.Role,
                                MentionRoleId = DiscordStubServer.StaffRoleId,
-                               Text = new string('W', TwitchAnnouncementText.MaximumLength)
+                               Text = new string('W', TwitchAnnouncementText.MaximumLength),
+                               LastError = $"Discord rejected the message: {new string('W', 200)}"
                            };
 
         await using (var scope = services.CreateAsyncScope())

@@ -16,7 +16,7 @@ partial class PenguDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229214936_AddTwitchNotifications";
+    public override string LastMigrationId => "20261230180551_AddTwitchAnnouncement";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -54,6 +54,9 @@ partial class PenguDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Content")
                     .IsRequired()
                     .HasColumnType("text");
+
+                b.Property<int?>("GivenUpNotificationId")
+                    .HasColumnType("integer");
 
                 b.Property<DateTimeOffset?>("ProcessedAt")
                     .HasColumnType("timestamp with time zone");
@@ -127,6 +130,12 @@ partial class PenguDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("integer");
 
                 NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("Announcement")
+                    .HasColumnType("integer");
+
+                b.Property<DateTimeOffset?>("AnnouncementDeadline")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<decimal?>("DiscordChannelId")
                     .HasColumnType("numeric(20,0)");
