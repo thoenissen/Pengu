@@ -13,7 +13,9 @@ using Microsoft.AspNetCore.Components.Endpoints;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 
+using Pengu.Features.Twitch;
 using Pengu.Infrastructure.Access;
+using Pengu.Infrastructure.Database;
 using Pengu.Tests.Hosting;
 using Pengu.Tests.Infrastructure.Bot;
 using Pengu.Tests.Infrastructure.Database;
@@ -59,6 +61,11 @@ public class PageWidthTests
     /// </summary>
     private const string WideDocument = "wide document";
 
+    /// <summary>
+    /// Route of the page that edits a notification
+    /// </summary>
+    private const string NotificationPath = "/twitch/{Id:int}";
+
     #endregion // Constants
 
     #region Fields
@@ -91,7 +98,7 @@ public class PageWidthTests
     #region Methods
 
     /// <summary>
-    /// No page needs horizontal scrolling on a narrow screen, even with the longest name a user can have
+    /// No page needs horizontal scrolling on a narrow screen, even with the longest names that Discord and Twitch allow
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -117,6 +124,47 @@ public class PageWidthTests
                 Assert.True(width <= ScreenWidth, $"The page {name} is {width} pixels wide.");
             }
         }
+    }
+
+    /// <summary>
+    /// Stores a notification with a live stream and the longest names
+    /// </summary>
+    /// <param name="services">Services of the application</param>
+    /// <returns>ID of the notification</returns>
+    private static async Task<int> AddNotificationAsync(IServiceProvider services)
+    {
+        var notification = new TwitchNotification
+                           {
+                               TwitchUserId = "1000",
+                               Login = new string('w', 25),
+                               DisplayName = new string('W', 25),
+                               DiscordChannelId = DiscordStubServer.GeneralId,
+                               Mention = TwitchMention.Role,
+                               MentionRoleId = DiscordStubServer.StaffRoleId,
+                               Text = new string('W', TwitchAnnouncementText.MaximumLength)
+                           };
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<PenguDbContext>();
+
+            context.TwitchNotifications.Add(notification);
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+            context.TwitchStreams.Add(new TwitchStream
+                                      {
+                                          NotificationId = notification.Id,
+                                          TwitchStreamId = "stream",
+                                          Title = new string('W', 140),
+                                          Game = new string('W', 100),
+                                          IsLive = true
+                                      });
+
+            await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        return notification.Id;
     }
 
     /// <summary>
@@ -252,6 +300,17 @@ public class PageWidthTests
 
         await using (var factory = new PenguApplicationFactory(_fixture.CreateConnectionString()))
         {
+            factory.RunsBot = true;
+            factory.Gateway.Server = new DiscordStubServer
+                                     {
+                                         GeneralName = new string('w', 100),
+                                         StaffName = new string('W', 100)
+                                     };
+
+            await factory.WaitForServerAsync();
+
+            var notificationId = await AddNotificationAsync(factory.Services);
+
             using (var administrator = await factory.SignInAsync(DiscordRestClientStub.AdministratorId))
             {
                 var styles = await administrator.GetStringAsync("/app.css", TestContext.Current.CancellationToken);
@@ -266,7 +325,9 @@ public class PageWidthTests
                 Assert.Contains("/", paths);
                 Assert.Contains(SettingsForm.Address, paths);
 
-                foreach (var path in paths)
+                Assert.Contains(NotificationPath, paths);
+
+                foreach (var path in paths.Select(path => path == NotificationPath ? $"{Notifications.Address}/{notificationId}" : path))
                 {
                     pages.Add((path, Prepare(await ReadPageAsync(administrator, path), styles)));
                 }

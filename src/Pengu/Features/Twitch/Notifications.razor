@@ -1,8 +1,75 @@
 @page "/twitch"
-@using Microsoft.AspNetCore.Components.Web
 
 <PageTitle>Twitch</PageTitle>
 
 <h1>Twitch</h1>
 
-<p>Notifications cannot be managed yet.</p>
+@if (_notifications != null)
+{
+    @if (_hasCredentials)
+    {
+        <p><a class="button" href="/twitch/add">Add channel</a></p>
+    }
+    else
+    {
+        <p id="missing-credentials" class="warning">The Twitch credentials are missing. Enter them in the <a href="/settings">settings</a>.</p>
+    }
+
+    @if (_directory == null)
+    {
+        <p id="missing-directory" class="warning">The channels and roles are not available, because the bot is not connected to the server.</p>
+    }
+
+    @if (_notifications.Count == 0)
+    {
+        <p>No channel is configured.</p>
+    }
+
+    @* The form is also there without a notification. Otherwise a button of an outdated page would lead to an error. *@
+    <form method="post" @formname="@FormName" @onsubmit="ApplyAsync">
+        <AntiforgeryToken />
+
+        <ul class="notifications">
+            @foreach (var notification in _notifications)
+            {
+                <li @key="notification.Id">
+                    <h2>
+                        <a href="https://www.twitch.tv/@notification.Login">@notification.DisplayName</a>
+                        @if (notification.IsPaused)
+                        {
+                            <span class="state">Paused</span>
+                        }
+                    </h2>
+
+                    <p>
+                        Discord channel: <span class="discord-channel">@GetChannelText(notification)</span><br />
+                        Mention: <span class="mention">@GetMentionText(notification)</span>
+                    </p>
+                    <p class="announcement">@notification.Text</p>
+
+                    @foreach (var warning in GetWarnings(notification))
+                    {
+                        <p class="warning">@warning</p>
+                    }
+
+                    <div class="actions">
+                        <a class="button secondary" href="/twitch/@notification.Id">Edit</a>
+                        @if (notification.IsPaused)
+                        {
+                            <button type="submit" class="button secondary" name="@nameof(ResumeId)" value="@notification.Id">Resume</button>
+                        }
+                        else
+                        {
+                            <button type="submit" class="button secondary" name="@nameof(PauseId)" value="@notification.Id">Pause</button>
+                        }
+                        <details>
+                            <summary>Delete</summary>
+                            <p>Delete the notification for @notification.DisplayName? Its recorded streams are deleted as well.</p>
+                            <button type="submit" class="button danger" name="@nameof(DeleteId)" value="@notification.Id">Delete permanently</button>
+                        </details>
+                    </div>
+                </li>
+            }
+        </ul>
+    </form>
+}

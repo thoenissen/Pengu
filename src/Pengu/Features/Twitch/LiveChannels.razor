@@ -1,0 +1,23 @@
+<h2>Live</h2>
+
+@if (_isNotAvailable)
+{
+    <p id="live-channels-not-available" class="warning">The live channels are not available.</p>
+}
+else if (_channels is { Count: 0 })
+{
+    <p>No channel is live.</p>
+}
+else if (_channels != null)
+{
+    <ul id="live-channels">
+        @foreach (var channel in _channels)
+        {
+            <li>
+                <a href="https://www.twitch.tv/@channel.Login">@channel.DisplayName</a><br />
+                @channel.Title<br />
+                @channel.Game
+            </li>
+        }
+    </ul>
+}

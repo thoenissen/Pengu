@@ -21,6 +21,7 @@ public class HomeTests : BunitContext
     [Fact]
     public void ShowsBotStatus()
     {
+        ComponentFactories.AddStub<LiveChannels>();
         Services.AddSingleton<Discord.WebSocket.DiscordSocketClient>();
         Services.AddSingleton<BotStatusProvider>();
         Services.AddSingleton<TwitchConnection>();
@@ -44,6 +45,7 @@ public class HomeTests : BunitContext
     [InlineData(TwitchConnectionStatus.Disconnected, "Disconnected")]
     public void ShowsTwitchStatus(TwitchConnectionStatus status, string expected)
     {
+        ComponentFactories.AddStub<LiveChannels>();
         Services.AddSingleton<Discord.WebSocket.DiscordSocketClient>();
         Services.AddSingleton<BotStatusProvider>();
         Services.AddSingleton(new TwitchConnection

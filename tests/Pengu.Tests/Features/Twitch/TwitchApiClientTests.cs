@@ -234,6 +234,40 @@ public sealed class TwitchApiClientTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// A user is found by the login name
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UserIsFoundByLogin()
+    {
+        _twitch.AddUser("1000", "first", "First");
+        _twitch.AddUser("2000", "second", "Second");
+
+        var user = await Client.GetUserAsync(_credentials, "second", TestContext.Current.CancellationToken);
+
+        Assert.NotNull(user);
+        Assert.Equal("2000", user.Id);
+        Assert.Equal("second", user.Login);
+        Assert.Equal("Second", user.DisplayName);
+    }
+
+    /// <summary>
+    /// There is no user for an unknown login name and for one that Twitch considers malformed
+    /// </summary>
+    /// <param name="status">Status of the answer, or <see langword="null"/> for an empty list</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(HttpStatusCode.BadRequest)]
+    public async Task UnknownLoginHasNoUser(HttpStatusCode? status)
+    {
+        _twitch.OnRequest = request => Task.FromResult(request.Name == TwitchServerStub.UsersRequest ? status : null);
+
+        Assert.Null(await Client.GetUserAsync(_credentials, "unknown", TestContext.Current.CancellationToken));
+        Assert.Equal(1, _twitch.CountRequests(TwitchServerStub.UsersRequest));
+    }
+
+    /// <summary>
     /// Sends a request
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>

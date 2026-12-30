@@ -83,6 +83,7 @@ public class EndpointAccessTests
 
                 Assert.Contains(("GET", "/"), requests);
                 Assert.Contains(("GET", "/_blazor"), requests);
+                Assert.Contains(("GET", "/twitch/1"), requests);
 
                 using (var client = application.CreateDefaultClient())
                 {
@@ -192,7 +193,8 @@ public class EndpointAccessTests
     /// <returns>Path with a value for every parameter</returns>
     private static string GetPath(RouteEndpoint endpoint)
     {
-        return $"/{Regex.Replace(endpoint.RoutePattern.RawText ?? string.Empty, @"\{[^}]*\}", "value.txt").TrimStart('/')}";
+        // A value that does not fit the parameter would lead to no endpoint at all.
+        return $"/{Regex.Replace(endpoint.RoutePattern.RawText ?? string.Empty, @"\{[^}]*\}", match => match.Value.EndsWith(":int}", StringComparison.Ordinal) ? "1" : "value.txt").TrimStart('/')}";
     }
 
     #endregion // Methods

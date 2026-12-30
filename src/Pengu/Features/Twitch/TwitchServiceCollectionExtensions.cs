@@ -29,6 +29,7 @@ public static class TwitchServiceCollectionExtensions
         services.AddSingleton<TwitchCoverage>();
         services.AddScoped<TwitchSettingsService>();
         services.AddScoped<TwitchCredentialsCheckService>();
+        services.AddScoped<TwitchNotificationService>();
         services.AddScoped<TwitchStreamRecorder>();
         services.AddScoped<TwitchReconciler>();
         services.AddHostedService<EventSubService>();
