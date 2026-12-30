@@ -9,10 +9,10 @@ One process hosts the bot and the web interface, so both share services and stat
 | Folder of `src/Pengu` | Purpose |
 |---|---|
 | `Features/<Feature>` | Interaction modules, pages and services of one feature |
-| `Features/Twitch` | Twitch credentials, notifications, recorded streams and events; pages to manage the notifications, list of the live channels |
+| `Features/Twitch` | Twitch credentials, notifications, recorded streams and events, announcements; pages to manage the notifications, list of the live channels |
 | `Features/Twitch/Api` | Twitch API client and its app access token |
 | `Features/Twitch/EventSub` | WebSocket connection to Twitch |
-| `Infrastructure/Bot` | Connection to Discord: client, command registration, execution of interactions, bot state |
+| `Infrastructure/Bot` | Connection to Discord: client, command registration, execution of interactions, sending of messages, bot state |
 | `Infrastructure/Access` | Sign-in with Discord, permission check, monitoring of open connections |
 | `Infrastructure/Database` | Database context, migrations and their execution on startup, database health check |
 | `Infrastructure/Health`, `Infrastructure/Hosting` | Health endpoint, required settings, logging, forwarded headers |
@@ -50,6 +50,19 @@ The table `Settings` holds the settings that are edited in the web interface, on
 
 `ServerDirectoryProvider` offers the text and announcement channels, the permissions of the bot in them and the roles to the web interface. It reads them from the cache of the gateway client, which the intent `Guilds` fills, so they stay available during an interruption. Before the first connection there are none.
 
+`ServerMessageSender` sends messages to the channels of the server. The caller has to know whether a failed message can exist, so every result has one of these states:
+
+| State | Meaning | Cause |
+|---|---|---|
+| `Sent` | The message exists | Discord confirmed it |
+| `NotAvailable` | It certainly does not exist; the reason passes by itself | No connection, content of the server not received yet, outage of the server, rate limit, failure before the request was sent |
+| `Rejected` | It certainly does not exist; somebody has to correct the reason | Bot not a member of the server, missing channel, any other answer with a status 4xx |
+| `Unknown` | It may exist | Status 5xx, timeout, connection lost during the request |
+
+- The state of the client is checked before a request. A missing server is a final result, because the client knows all servers of the bot, also the ones that are not available, before it counts as connected.
+- The channel is looked up in the configured server and never by its ID alone, so no message can reach another server.
+- `DiscordRequestOptions.CreateWithoutWaiting` neither repeats a request nor waits for a rate limit. Waiting could end in the timeout, which would look like an unknown outcome although nothing was sent.
+
 `ServerAdministratorSource` reads the roles of a member from the REST API, because the gateway only provides members with a privileged intent.
 
 ## Twitch
@@ -57,9 +70,15 @@ The table `Settings` holds the settings that are edited in the web interface, on
 Two hosted services receive and process the events. They share the database and `TwitchSignals`, which wakes them.
 
 - **Receiving**: `EventSubService` looks up or creates the conduit, opens the WebSocket and assigns the session to the conduit. It stores every event and never waits for the Twitch API while it reads. The message ID is the primary key, so a message that is delivered twice is stored once. An event that cannot be stored ends the session; the reconciliation then recovers what was lost. This also applies to an event of a connection that is being replaced after a reconnect message.
-- **Processing**: `TwitchEventService` processes the stored events in the order of their receipt and runs the reconciliation in the same loop, so the two never change a stream at the same time. The effect of an event and its processed time are saved in one transaction. A failing event is repeated and given up after ten minutes; failures of the database do not count.
+- **Processing**: `TwitchEventService` processes the stored events in the order of their receipt, runs the reconciliation and announces the streams in the same loop, so nothing changes a stream at the same time. The effect of an event and its processed time are saved in one transaction. A failing event is repeated and given up after ten minutes; failures of the database do not count. An event that is given up keeps the ID of its notification, so the reconciliation still knows that the start came from an event. The ID also prevents that a channel that was deleted and added again counts the event of its previous notification.
 - **Recording**: `TwitchStreamRecorder` holds the rules for start, change, end and restart. They apply to events and to the results of the reconciliation alike.
-- **Reconciliation**: `TwitchReconciler` checks the session, the subscriptions and the live state. It runs on startup, after every new session, after saving the settings, after a change of the notifications and hourly. It is repeated after five minutes when an answer could have been outdated, which includes every change of the notifications, even when another run takes place in between, and shortly after a temporary failure.
+- **Reconciliation**: `TwitchReconciler` checks the session, the subscriptions and the live state. It runs on startup, after every new session, after saving the settings, after a change of the notifications and hourly. It is repeated after five minutes when an answer could have been outdated, which includes every change of the notifications, even when another run takes place in between, and shortly after a temporary failure. It also runs five minutes after every start event, because title and game could have been outdated at the start.
+- **Announcing**: `TwitchAnnouncer` runs after the reconciliation, which closes the records of streams that ended during a downtime. The state of the record guarantees at most one message: `Pending` changes to `Sending` before the request and to `Sent` with the ID of the message afterwards. A rejected message and one with an unknown outcome lead to `None`, which is final. A record that is still `Sending` at the beginning of a pass was interrupted by a crash, so its outcome is unknown as well.
+  - The deadline of the record is empty when the start came from an event; otherwise it is 15 minutes after the start. It is stored, because the origin is not known anymore after a restart. `TwitchStreamRecorder` sets it for every start and restart, and never changes the state of an existing record.
+  - More than 15 minutes after the start, Twitch has to list the stream as live, because the record can be outdated after a downtime or a pause.
+  - From the change to `Sending` on, nothing is cancelled anymore. A stop of the application waits for the request and stores its outcome; while the database is not available, storing is repeated.
+  - Only a failure that passes by itself is repeated. The next attempt wakes the loop, but every pass announces what is due, so a failing notification does not delay another one.
+- **Message**: `TwitchMessageBuilder` creates the components and the allowed mentions, `TwitchAnnouncementText` replaces the placeholders and escapes the values. `TwitchImageService` checks with a `HEAD` request without redirects whether an image exists, because Twitch redirects to a grey placeholder when it does not. A failure only leaves the image out.
 - **Managing**: `TwitchNotificationService` validates and saves the notifications and looks new channels up. It never touches the subscriptions: adding, pausing, resuming and deleting request the reconciliation, which creates and deletes them. Channels and roles are only accepted when `ServerDirectoryProvider` offers them.
 - **Coverage**: Twitch does not tell when a missed end happened. `TwitchCoverage` knows for which streams the end would have been received, because the session was assigned and the subscription was enabled. Only for them the last message of a lost session proves that the stream was live until then; every doubt leads to an earlier time.
 

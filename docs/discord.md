@@ -21,9 +21,17 @@ Pengu serves exactly one server. Enable **Developer Mode** in the advanced setti
 
 ## Invite the bot
 
-Open **OAuth2**, select the scopes `bot` and `applications.commands` in the URL generator, and open the generated URL. No bot permissions are required at the moment.
+Open **OAuth2**, select the scopes `bot` and `applications.commands` in the URL generator, select these bot permissions, and open the generated URL:
+
+- *View Channels*
+- *Send Messages*
+- *Mention Everyone*, which is only needed when a notification mentions `@everyone` or a role that not everybody can mention
+
+The URL contains the value `134144` for all three permissions.
 
 Invite the bot before the first start. Otherwise it cannot register its commands, and nobody can sign in.
+
+When the bot is already on the server, grant the permissions to its role in the server settings, or open the generated URL again and select the same server. A channel can still deny them; the *Twitch* page names what is missing.
 
 ## Configure Pengu
 
@@ -46,5 +54,5 @@ After the start, `/ping` answers on the server. The owner and members with the *
 | Feature | Gateway intents | Bot permissions |
 |---|---|---|
 | General (`/ping`) | `Guilds` | none |
-| Twitch notifications (selection of channels and roles in the web interface) | `Guilds` | none |
+| Twitch notifications (selection of channels and roles in the web interface, announcements, test messages) | `Guilds` | *View Channels*, *Send Messages*; *Mention Everyone* for `@everyone` and for roles that not everybody can mention |
 | Sign-in to the web interface (OAuth2 scope `identify`) | none | none |

@@ -57,7 +57,7 @@ Put the token, the server ID, the client secret and the database password into a
 
 - The container listens on port `8080`, runs as a non-root user and contains no shell.
 - Run exactly one instance per token.
-- The container needs outgoing connections to Discord and, for the Twitch notifications, to `id.twitch.tv`, `api.twitch.tv` and `eventsub.wss.twitch.tv` (WebSocket). Twitch needs no access to the container.
+- The container needs outgoing connections to Discord and, for the Twitch notifications, to `id.twitch.tv`, `api.twitch.tv` and `eventsub.wss.twitch.tv` (WebSocket). It also connects to `static-cdn.jtvnw.net` to check whether the images of an announcement exist; without this connection, the messages contain no images. Twitch needs no access to the container.
 
 ## Database
 
