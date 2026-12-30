@@ -19,11 +19,13 @@ The maintainer accepted the recommendation (option A) for all three open questio
 | Decision | Reason | Source |
 |---|---|---|
 | The run uses the branch `claude/stoic-mendel-f23zgn` | The session designates it | Lead playbook, section 1 |
+| The revision also covers notes 3 and 4 of `03-plan-reviewer.md` | Both correct statements of the plan at little cost | `03-plan-reviewer.md` |
 
 ## Follow-up candidates
 
 - The stored Twitch login and display name are never refreshed after a rename at Twitch (`01-planner.md`): undecided
+- Once messages are sent, deleting a notification during a stream leaves its message live forever, and adding the channel again within 15 minutes of the start announces the stream twice (`03-plan-reviewer.md`): undecided
 
 ## Next step
 
-The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
+First plan revision: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
