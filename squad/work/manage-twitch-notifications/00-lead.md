@@ -29,4 +29,4 @@ The maintainer accepted the recommendation (option A) for all three open questio
 
 ## Next step
 
-The plan is approved. The implementer implements `04-planner.md` and writes `06-implementer.md`; then the reviewer runs.
+The implementation is done (`06-implementer.md`). A fresh reviewer writes `07-reviewer.md`.
