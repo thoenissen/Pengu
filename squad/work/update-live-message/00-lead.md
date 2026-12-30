@@ -32,4 +32,4 @@ The maintainer was also told, and did not object to: the message of a live strea
 
 ## Next step
 
-A fresh reviewer reviews the change and writes `07-reviewer.md`.
+The review passed (`07-reviewer.md`). Waiting for the maintainer's decision on the follow-up candidate; then delete `squad/work/update-live-message/` and open the pull request.
