@@ -9,7 +9,13 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+The maintainer accepted the recommendation (option A) for all three open questions of `01-planner.md`:
+
+1. Ended message: `Live since ...` becomes `Stream ended after 3 h 25 min`, or `Stream ended` when the end was missed; the preview image is removed, everything else stays.
+2. Rejected change: the error is shown at the notification and the change is not repeated by itself; the next change or refresh brings the message up to date. A rejected closing is not repeated.
+3. Text or mention changed during a stream: the running message takes the new values with the next edit, without notifying anybody.
+
+The maintainer was also told, and did not object to: the message of a live stream is not edited while its notification is paused, also when the stream ends in the meantime; messages from before this change are edited once after the update.
 
 ## Decisions
 
@@ -22,4 +28,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answers to the three open questions in `01-planner.md`. Then the planner folds them into `02-planner.md`, and a fresh plan reviewer reviews it.
+Planner folds the answers into `02-planner.md`, then a fresh plan reviewer writes `03-plan-reviewer.md`.
