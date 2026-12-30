@@ -24,4 +24,4 @@ None yet.
 
 ## Next step
 
-Implementer implements the approved plan and writes `03-implementer.md`.
+Reviewer reviews the change and writes `04-reviewer.md`.
