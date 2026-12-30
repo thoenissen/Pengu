@@ -40,7 +40,7 @@ public sealed class LiveChannelsTests : IAsyncDisposable
     #region Methods
 
     /// <summary>
-    /// Live streams are listed with title and game, but neither ended ones nor the ones of paused notifications
+    /// Live streams are listed with title and game, but neither ended ones nor the ones of paused or deleted notifications
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -56,6 +56,7 @@ public sealed class LiveChannelsTests : IAsyncDisposable
             await AddStreamAsync("first", true, false);
             await AddStreamAsync("ended", false, false);
             await AddStreamAsync("paused", true, true);
+            await AddStreamAsync("deleted", true, false, true);
 
             page = await NotificationForm.OpenAsync(client, "/");
 
@@ -75,8 +76,9 @@ public sealed class LiveChannelsTests : IAsyncDisposable
     /// <param name="login">Login name of the channel</param>
     /// <param name="isLive">Value indicating whether the stream is live</param>
     /// <param name="isPaused">Value indicating whether the notification is paused</param>
+    /// <param name="isDeleted">Value indicating whether the notification is deleted</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task AddStreamAsync(string login, bool isLive, bool isPaused)
+    private async Task AddStreamAsync(string login, bool isLive, bool isPaused, bool isDeleted = false)
     {
         var notification = new TwitchNotification
                            {
@@ -84,7 +86,8 @@ public sealed class LiveChannelsTests : IAsyncDisposable
                                Login = login,
                                DisplayName = $"Name {login}",
                                Text = TwitchAnnouncementText.Default,
-                               IsPaused = isPaused
+                               IsPaused = isPaused,
+                               DeletedAt = isDeleted ? DateTimeOffset.UtcNow : null
                            };
 
         await using (var scope = _factory.Services.CreateAsyncScope())

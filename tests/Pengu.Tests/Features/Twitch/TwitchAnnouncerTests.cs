@@ -292,7 +292,7 @@ public class TwitchAnnouncerTests
         {
             if (isAdded)
             {
-                await DeleteNotificationAsync(application);
+                await application.DeleteNotificationAsync();
                 await application.ReconcileAsync();
             }
             else
@@ -304,7 +304,7 @@ public class TwitchAnnouncerTests
 
             if (isAdded)
             {
-                await AddNotificationAsync(application);
+                await application.SubmitNotificationAsync();
             }
             else
             {
@@ -347,6 +347,7 @@ public class TwitchAnnouncerTests
     [Theory]
     [InlineData("deadline")]
     [InlineData("pause")]
+    [InlineData("deletion")]
     public async Task ConditionsAreCheckedAgainBeforeSending(string change)
     {
         await using (var application = await StartAsync())
@@ -356,13 +357,25 @@ public class TwitchAnnouncerTests
                                            {
                                                if (request.Name.StartsWith(TwitchServerStub.PreviewRequest, StringComparison.Ordinal))
                                                {
-                                                   if (change == "deadline")
+                                                   switch (change)
                                                    {
-                                                       application.Clock.Advance(TimeSpan.FromMinutes(1));
-                                                   }
-                                                   else
-                                                   {
-                                                       await application.SetPausedAsync(true);
+                                                       case "deadline":
+                                                           {
+                                                               application.Clock.Advance(TimeSpan.FromMinutes(1));
+                                                           }
+                                                           break;
+
+                                                       case "pause":
+                                                           {
+                                                               await application.SetPausedAsync(true);
+                                                           }
+                                                           break;
+
+                                                       default:
+                                                           {
+                                                               await application.DeleteNotificationAsync();
+                                                           }
+                                                           break;
                                                    }
                                                }
 
@@ -509,11 +522,14 @@ public class TwitchAnnouncerTests
     /// A stream that was announced is not announced again when its channel is deleted and added again
     /// </summary>
     /// <param name="isGivenUp">Value indicating whether the event of the start was given up</param>
+    /// <param name="minutes">Minutes since the announcement</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ReaddedChannelIsNotAnnouncedAgain(bool isGivenUp)
+    [InlineData(false, 5)]
+    [InlineData(false, 16)]
+    [InlineData(true, 5)]
+    [InlineData(true, 16)]
+    public async Task ReaddedChannelIsNotAnnouncedAgain(bool isGivenUp, int minutes)
     {
         await using (var application = await StartAsync())
         {
@@ -528,14 +544,100 @@ public class TwitchAnnouncerTests
 
             await application.AssertMessagesAsync(1);
 
+            application.Clock.Advance(TimeSpan.FromMinutes(minutes));
+
+            await application.DeleteNotificationAsync();
+            await application.WaitForStreamAsync(stream => stream is { IsLive: false, IsMessageLive: false }, "closed message");
+            await application.SubmitNotificationAsync();
+            await application.WaitForStreamAsync(stream => stream is { IsLive: true, IsMessageLive: true }, "continued message");
+            await application.AssertMessagesAsync(1);
+
+            Assert.Single(await application.GetStreamsAsync());
+        }
+    }
+
+    /// <summary>
+    /// An announcement that waits while its channel is deleted and added again is only sent within 15 minutes of the start, like
+    /// the one of a discovered stream
+    /// </summary>
+    /// <param name="minutes">Minutes since the start</param>
+    /// <param name="messages">Expected number of messages</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(14, 1)]
+    [InlineData(16, 0)]
+    public async Task ReaddedChannelFollowsRuleForDiscoveredStreams(int minutes, int messages)
+    {
+        await using (var application = await StartAsync())
+        {
+            application.Discord.DisconnectMessages(DiscordStubServer.GeneralId);
+
+            await application.StartStreamAsync("1");
+            await application.WaitForLastErrorAsync(NotReachableError);
+            await application.DeleteNotificationAsync();
+            await application.WaitForStreamAsync(stream => stream.IsLive == false, "ended record");
+            await application.SubmitNotificationAsync();
+            await application.WaitForStreamAsync(stream => stream.IsLive, "continued record");
+
+            application.Clock.Advance(TimeSpan.FromMinutes(minutes));
+
+            await AcceptMessagesAsync(application);
+            await application.AssertMessagesAsync(messages);
+        }
+    }
+
+    /// <summary>
+    /// The limit also applies when the channel is deleted and added again while a request is running that fails afterwards
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReaddingDuringAnnouncementSetsDeadline()
+    {
+        await using (var application = await StartAsync())
+        {
+            var gate = new TaskCompletionSource();
+
+            application.Discord.Gate = gate.Task;
+            application.Discord.DisconnectMessages(DiscordStubServer.GeneralId);
+
+            await application.StartStreamAsync("1");
+            await TwitchApplication.WaitAsync(() => application.Discord.CountMessageRequests() == 1, "request");
+            await application.DeleteNotificationAsync();
+            await application.SubmitNotificationAsync();
+
+            gate.SetResult();
+
+            await application.WaitForLastErrorAsync(NotReachableError);
+
             application.Clock.Advance(TimeSpan.FromMinutes(16));
 
-            var previousId = Assert.Single(await application.GetStreamsAsync()).NotificationId;
+            await AcceptMessagesAsync(application);
+            await application.AssertMessagesAsync(0);
+        }
+    }
 
-            await DeleteNotificationAsync(application);
-            await AddNotificationAsync(application);
-            await application.WaitForStreamAsync(stream => stream.NotificationId != previousId, "recorded start");
+    /// <summary>
+    /// A message whose request is running while its notification is deleted is closed after it was created
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionDuringAnnouncementClosesMessage()
+    {
+        await using (var application = await StartAsync())
+        {
+            var gate = new TaskCompletionSource();
+
+            application.Discord.Gate = gate.Task;
+
+            await application.StartStreamAsync("1");
+            await TwitchApplication.WaitAsync(() => application.Discord.CountMessageRequests() == 1, "request");
+            await application.DeleteNotificationAsync();
+
+            gate.SetResult();
+
             await application.AssertMessagesAsync(1);
+
+            Assert.Contains("\"Stream ended\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
         }
     }
 
@@ -1136,46 +1238,6 @@ public class TwitchAnnouncerTests
         application.Twitch.OnRequest = null;
 
         await application.WaitForStreamAsync(stream => stream.TwitchStreamId == "1", "start recorded by the reconciliation");
-    }
-
-    /// <summary>
-    /// Deletes the notification like the page
-    /// </summary>
-    /// <param name="application">Application</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private static async Task DeleteNotificationAsync(TwitchApplication application)
-    {
-        var id = await application.UseDatabaseAsync(context => context.TwitchNotifications.Select(notification => notification.Id).SingleAsync(TestContext.Current.CancellationToken));
-
-        await using (var scope = application.Factory.Services.CreateAsyncScope())
-        {
-            await scope.ServiceProvider.GetRequiredService<TwitchNotificationService>()
-                                       .DeleteAsync(id, TestContext.Current.CancellationToken);
-        }
-    }
-
-    /// <summary>
-    /// Adds the notification like the page
-    /// </summary>
-    /// <param name="application">Application</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private static async Task AddNotificationAsync(TwitchApplication application)
-    {
-        application.Twitch.AddUser(TwitchApplication.Channel, "name", "Name");
-
-        await using (var scope = application.Factory.Services.CreateAsyncScope())
-        {
-            Assert.Equal(TwitchNotificationErrors.None,
-                         await scope.ServiceProvider.GetRequiredService<TwitchNotificationService>()
-                                                    .AddAsync(new TwitchNotificationInput
-                                                              {
-                                                                  Channel = "name",
-                                                                  DiscordChannelId = $"{DiscordStubServer.GeneralId}",
-                                                                  Mention = TwitchNotificationInput.MentionNobody,
-                                                                  Text = "{streamer} is live"
-                                                              },
-                                                              TestContext.Current.CancellationToken));
-        }
     }
 
     /// <summary>

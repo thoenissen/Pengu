@@ -37,7 +37,7 @@ public sealed class TwitchEvent
 
     /// <summary>
     /// ID of the notification, which may not exist anymore, for which the event was given up without an effect, or
-    /// <see langword="null"/> for every other event
+    /// <see langword="null"/> for every other event and after the channel was deleted and added again
     /// </summary>
     public int? GivenUpNotificationId { get; set; }
 

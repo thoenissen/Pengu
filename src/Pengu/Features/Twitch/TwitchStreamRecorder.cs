@@ -428,8 +428,9 @@ public sealed class TwitchStreamRecorder
 
     /// <summary>
     /// Checks whether the event of a start was received for a notification, but given up. The reconciliation then only does what
-    /// the event could not. An event that was processed does not count: it had no effect while the notification was paused, and
-    /// it can belong to an earlier notification of the channel, which announced the stream already.
+    /// the event could not. An event that was processed does not count, because it had no effect while the notification was paused
+    /// or deleted. An event that was given up before the notification was deleted does not count either, because adding the channel
+    /// again clears its ID.
     /// </summary>
     /// <param name="notificationId">ID of the notification</param>
     /// <param name="twitchStreamId">ID of the stream</param>
