@@ -17,6 +17,8 @@ The maintainer accepted the recommendation (option A) for all three open questio
 
 The maintainer was also told, and did not object to: the message of a live stream is not edited while its notification is paused, also when the stream ends in the meantime; messages from before this change are edited once after the update.
 
+Follow-up candidate: the maintainer wants the outdated note in `README.md` corrected briefly in this run.
+
 ## Decisions
 
 | Decision | Reason | Source |
@@ -28,8 +30,8 @@ The maintainer was also told, and did not object to: the message of a live strea
 
 ## Follow-up candidates
 
-- `README.md` line 6 still says nothing is announced yet, outdated since #20 (`01-planner.md`): undecided.
+- `README.md` line 6 still says nothing is announced yet, outdated since #20 (`01-planner.md`): `pull request`, the maintainer wants it corrected in this run.
 
 ## Next step
 
-The review passed (`07-reviewer.md`). Waiting for the maintainer's decision on the follow-up candidate; then delete `squad/work/update-live-message/` and open the pull request.
+The implementer corrects the note in `README.md` and the wording named in `07-reviewer.md`, and writes `08-implementer.md`; a fresh reviewer checks it in `09-reviewer.md`. Then publish.
