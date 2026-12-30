@@ -1,5 +1,6 @@
 using System.Net;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -109,6 +110,63 @@ public class TwitchReconcilerTests
             await application.ReconcileAsync();
 
             Assert.Equal(3, application.Twitch.Subscriptions.Count);
+        }
+    }
+
+    /// <summary>
+    /// A deleted notification is removed with its records after two days, also without credentials
+    /// </summary>
+    /// <param name="hasCredentials">Value indicating whether the credentials are complete</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeletedNotificationIsRemovedAfterTwoDays(bool hasCredentials)
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            if (hasCredentials)
+            {
+                await application.StartConnectedAsync();
+            }
+            else
+            {
+                application.Start();
+
+                await application.AddNotificationAsync(TwitchApplication.Channel);
+            }
+
+            await application.UseDatabaseAsync(async context =>
+                                               {
+                                                   context.TwitchStreams.Add(new TwitchStream
+                                                                             {
+                                                                                 NotificationId = await context.TwitchNotifications.Select(notification => notification.Id).SingleAsync(TestContext.Current.CancellationToken),
+                                                                                 TwitchStreamId = "1",
+                                                                                 Title = "Title",
+                                                                                 Game = "Game"
+                                                                             });
+
+                                                   return await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                                               });
+            await application.DeleteNotificationAsync();
+
+            application.Clock.Advance(TimeSpan.FromHours(47));
+
+            await application.ReconcileAsync();
+
+            Assert.Equal((1, 1), await CountAsync());
+
+            application.Clock.Advance(TimeSpan.FromHours(2));
+
+            await application.ReconcileAsync();
+
+            Assert.Equal((0, 0), await CountAsync());
+
+            async Task<(int Notifications, int Streams)> CountAsync()
+            {
+                return (await application.UseDatabaseAsync(context => context.TwitchNotifications.IgnoreQueryFilters().CountAsync(TestContext.Current.CancellationToken)),
+                        (await application.GetStreamsAsync()).Count);
+            }
         }
     }
 

@@ -1,6 +1,7 @@
 using System.Globalization;
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 using Npgsql;
 
@@ -47,6 +48,16 @@ public sealed class TwitchNotificationService
     private readonly TwitchSignals _signals;
 
     /// <summary>
+    /// Times
+    /// </summary>
+    private readonly TwitchOptions _options;
+
+    /// <summary>
+    /// Clock
+    /// </summary>
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>
     /// Logger
     /// </summary>
     private readonly ILogger<TwitchNotificationService> _logger;
@@ -63,12 +74,16 @@ public sealed class TwitchNotificationService
     /// <param name="client">Looks the channels up</param>
     /// <param name="directoryProvider">Provides the Discord channels and roles that can be selected</param>
     /// <param name="signals">Requests the reconciliation</param>
+    /// <param name="options">Times</param>
+    /// <param name="timeProvider">Clock</param>
     /// <param name="logger">Logger</param>
     public TwitchNotificationService(PenguDbContext context,
                                      TwitchSettingsService settingsService,
                                      TwitchApiClient client,
                                      ServerDirectoryProvider directoryProvider,
                                      TwitchSignals signals,
+                                     IOptions<TwitchOptions> options,
+                                     TimeProvider timeProvider,
                                      ILogger<TwitchNotificationService> logger)
     {
         _context = context;
@@ -76,6 +91,8 @@ public sealed class TwitchNotificationService
         _client = client;
         _directoryProvider = directoryProvider;
         _signals = signals;
+        _options = options.Value;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
@@ -137,7 +154,8 @@ public sealed class TwitchNotificationService
     }
 
     /// <summary>
-    /// Adds a notification. When a value is not valid, nothing is saved.
+    /// Adds a notification. A deleted one of the same channel is restored with the new values and keeps its recorded streams, so a
+    /// stream that is still live is not announced again. When a value is not valid, nothing is saved.
     /// </summary>
     /// <param name="input">Input</param>
     /// <param name="cancellationToken">Cancellation token</param>
@@ -154,20 +172,30 @@ public sealed class TwitchNotificationService
             return errors;
         }
 
-        _context.TwitchNotifications.Add(new TwitchNotification
-                                         {
-                                             TwitchUserId = user.Id,
-                                             Login = user.Login,
-                                             DisplayName = user.DisplayName,
-                                             DiscordChannelId = values.DiscordChannelId,
-                                             Mention = values.Mention,
-                                             MentionRoleId = values.MentionRoleId,
-                                             Text = values.Text
-                                         });
+        var notification = new TwitchNotification
+                           {
+                               TwitchUserId = user.Id,
+                               Login = user.Login,
+                               DisplayName = user.DisplayName,
+                               DiscordChannelId = values.DiscordChannelId,
+                               Mention = values.Mention,
+                               MentionRoleId = values.MentionRoleId,
+                               Text = values.Text
+                           };
 
         try
         {
-            await _context.SaveChangesAsync(cancellationToken);
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                if (await RestoreAsync(notification, cancellationToken) == false)
+                {
+                    _context.TwitchNotifications.Add(notification);
+
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
+
+                await transaction.CommitAsync(cancellationToken);
+            }
         }
         catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
@@ -221,15 +249,19 @@ public sealed class TwitchNotificationService
     }
 
     /// <summary>
-    /// Deletes a notification with its recorded streams. One that does not exist anymore is no failure.
+    /// Deletes a notification. One that does not exist anymore is no failure.
     /// </summary>
     /// <param name="id">ID</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    /// <remarks>
+    /// The notification is only marked, and nothing finds it anymore. <see cref="TwitchMessageUpdater"/> closes its live messages
+    /// afterwards, so a failure of Discord does not prevent the deletion. <see cref="TwitchReconciler"/> removes it later.
+    /// </remarks>
     public async Task DeleteAsync(int id, CancellationToken cancellationToken)
     {
         await _context.TwitchNotifications.Where(notification => notification.Id == id)
-                                          .ExecuteDeleteAsync(cancellationToken);
+                                          .ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.DeletedAt, _timeProvider.GetUtcNow()), cancellationToken);
 
         _signals.RequestReconciliation(isRepeated: true);
     }
@@ -271,6 +303,52 @@ public sealed class TwitchNotificationService
         return ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
                    ? id
                    : null;
+    }
+
+    /// <summary>
+    /// Restores the deleted notification of a channel with new values. Has to run in a transaction. It locks the notification
+    /// before its records, like every other transaction that changes both.
+    /// </summary>
+    /// <param name="values">New values</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns><see langword="false"/> when the channel has no deleted notification</returns>
+    private async Task<bool> RestoreAsync(TwitchNotification values, CancellationToken cancellationToken)
+    {
+        // The number of changed rows decides, so only one of two simultaneous calls restores the notification.
+        var count = await _context.TwitchNotifications.IgnoreQueryFilters()
+                                                      .Where(notification => notification.TwitchUserId == values.TwitchUserId && notification.DeletedAt != null)
+                                                      .ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.DeletedAt, (DateTimeOffset?)null)
+                                                                                            .SetProperty(notification => notification.LastError, (string?)null)
+                                                                                            .SetProperty(notification => notification.IsPaused, false)
+                                                                                            .SetProperty(notification => notification.Login, values.Login)
+                                                                                            .SetProperty(notification => notification.DisplayName, values.DisplayName)
+                                                                                            .SetProperty(notification => notification.DiscordChannelId, values.DiscordChannelId)
+                                                                                            .SetProperty(notification => notification.Mention, values.Mention)
+                                                                                            .SetProperty(notification => notification.MentionRoleId, values.MentionRoleId)
+                                                                                            .SetProperty(notification => notification.Text, values.Text),
+                                                                          cancellationToken);
+
+        if (count == 0)
+        {
+            return false;
+        }
+
+        var id = await _context.TwitchNotifications.Where(notification => notification.TwitchUserId == values.TwitchUserId)
+                                                   .Select(notification => notification.Id)
+                                                   .SingleAsync(cancellationToken);
+
+        // An announcement that was not sent follows the rule for discovered streams from now on. The request of one that is being
+        // sent can still fail and is then repeated.
+        await _context.TwitchStreams.Where(stream => stream.NotificationId == id
+                                                     && (stream.Announcement == TwitchAnnouncementState.Pending || stream.Announcement == TwitchAnnouncementState.Sending)
+                                                     && stream.AnnouncementDeadline == null)
+                                    .ExecuteUpdateAsync(setters => setters.SetProperty(stream => stream.AnnouncementDeadline, stream => stream.LiveSince + _options.AnnouncementLimit), cancellationToken);
+
+        // For the same reason, an event that was given up before the deletion must not lift the limit.
+        await _context.TwitchEvents.Where(twitchEvent => twitchEvent.GivenUpNotificationId == id)
+                                   .ExecuteUpdateAsync(setters => setters.SetProperty(twitchEvent => twitchEvent.GivenUpNotificationId, (int?)null), cancellationToken);
+
+        return true;
     }
 
     /// <summary>

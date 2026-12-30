@@ -44,7 +44,7 @@ Select *Add channel* on the *Twitch* page. A notification consists of:
 | `{game}` | Name of the game |
 | `{url}` | Address of the channel |
 
-*Pause* stops observing a channel until *Resume*. *Delete* asks for confirmation and also deletes the recorded streams of the channel.
+*Pause* stops observing a channel until *Resume*. *Delete* asks for confirmation and removes the notification from the page at once. The message of a running stream then shows that the stream has ended, see [Announcements](#announcements).
 
 ### Missing permissions
 
@@ -75,9 +75,13 @@ During the stream, Pengu edits the message without notifying anybody again:
 - A new title or game appears within seconds.
 - The preview image is refreshed every ten minutes. While Twitch has none, the last one stays.
 - A changed text or mention of the notification appears with the next of these updates. The message stays in its Discord channel when another one is selected.
-- While the notification is paused, the message of a live stream does not change.
+- While the notification is paused, the message of a live stream does not change until the notification is resumed or deleted.
 
 After the end, the message stays, without the preview image. It shows how long the stream lasted, or only that it has ended when Pengu missed the end. When the stream restarts within ten minutes, the same message is live again. A message that is deleted in Discord does not come back.
+
+When a notification is deleted during a stream, its message shows that the stream has ended, without a duration, although the stream may still be running. While Discord is not reachable, Pengu tries again until the message is changed. When Discord rejects the change, for example because of a missing permission, the message stays as it is, and only the log contains the reason.
+
+When the channel is added again within two days, a stream that was announced before is not announced again. While it is still live, its message is live again with the new text and mention, but notifies nobody and stays in its previous Discord channel. An announcement that Discord rejected is not repeated either. One that was still waiting for Discord is only sent within 15 minutes of the start.
 
 ### Test message and last error
 
