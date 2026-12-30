@@ -1,0 +1,65 @@
+@page "/twitch/add"
+@page "/twitch/{Id:int}"
+
+<PageTitle>@Title</PageTitle>
+
+<h1>@Title</h1>
+
+@if (_editContext != null)
+{
+    @if (_directory == null)
+    {
+        <p id="missing-directory" class="warning">The channels and roles are not available, because the bot is not connected to the server.</p>
+    }
+
+    <EditForm EditContext="_editContext" FormName="notification" OnSubmit="SaveAsync">
+        @if (Id == null)
+        {
+            <div class="field">
+                <label for="channel">Twitch channel</label>
+                <InputText id="channel" autocomplete="off" aria-describedby="channel-help" @bind-Value="Input!.Channel" />
+                <span id="channel-help">Name or address of the channel</span>
+                <ValidationMessage For="() => Input!.Channel" />
+            </div>
+        }
+        else
+        {
+            <p>Twitch channel: <strong id="channel-name">@_notification?.DisplayName</strong></p>
+        }
+
+        @* The options come from lists, because an option that is completely literal is never rendered as selected. *@
+        <div class="field">
+            <label for="discord-channel">Discord channel</label>
+            <InputSelect id="discord-channel" @bind-Value="Input!.DiscordChannelId">
+                @foreach (var (value, label) in ChannelOptions)
+                {
+                    <option value="@value">@label</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Input!.DiscordChannelId" />
+        </div>
+
+        <div class="field">
+            <label for="mention">Mention</label>
+            <InputSelect id="mention" @bind-Value="Input!.Mention">
+                @foreach (var (value, label) in MentionOptions)
+                {
+                    <option value="@value">@label</option>
+                }
+            </InputSelect>
+            <ValidationMessage For="() => Input!.Mention" />
+        </div>
+
+        <div class="field">
+            <label for="text">Text</label>
+            <AnnouncementTextArea id="text" rows="4" aria-describedby="text-help" @bind-Value="Input!.Text" />
+            <span id="text-help">Placeholders: @PlaceholderText</span>
+            <ValidationMessage For="() => Input!.Text" />
+        </div>
+
+        <div class="actions">
+            <button type="submit" class="button">Save</button>
+            <a class="button secondary" href="@Notifications.Address">Cancel</a>
+        </div>
+    </EditForm>
+}

@@ -9,7 +9,7 @@ One process hosts the bot and the web interface, so both share services and stat
 | Folder of `src/Pengu` | Purpose |
 |---|---|
 | `Features/<Feature>` | Interaction modules, pages and services of one feature |
-| `Features/Twitch` | Twitch credentials, notifications, recorded streams and events; page for the notifications, which cannot be managed yet |
+| `Features/Twitch` | Twitch credentials, notifications, recorded streams and events; pages to manage the notifications, list of the live channels |
 | `Features/Twitch/Api` | Twitch API client and its app access token |
 | `Features/Twitch/EventSub` | WebSocket connection to Twitch |
 | `Infrastructure/Bot` | Connection to Discord: client, command registration, execution of interactions, bot state |
@@ -48,6 +48,8 @@ The table `Settings` holds the settings that are edited in the web interface, on
 
 `BotStatusProvider` exposes the state of the connection to the web interface.
 
+`ServerDirectoryProvider` offers the text and announcement channels, the permissions of the bot in them and the roles to the web interface. It reads them from the cache of the gateway client, which the intent `Guilds` fills, so they stay available during an interruption. Before the first connection there are none.
+
 `ServerAdministratorSource` reads the roles of a member from the REST API, because the gateway only provides members with a privileged intent.
 
 ## Twitch
@@ -57,7 +59,8 @@ Two hosted services receive and process the events. They share the database and 
 - **Receiving**: `EventSubService` looks up or creates the conduit, opens the WebSocket and assigns the session to the conduit. It stores every event and never waits for the Twitch API while it reads. The message ID is the primary key, so a message that is delivered twice is stored once. An event that cannot be stored ends the session; the reconciliation then recovers what was lost. This also applies to an event of a connection that is being replaced after a reconnect message.
 - **Processing**: `TwitchEventService` processes the stored events in the order of their receipt and runs the reconciliation in the same loop, so the two never change a stream at the same time. The effect of an event and its processed time are saved in one transaction. A failing event is repeated and given up after ten minutes; failures of the database do not count.
 - **Recording**: `TwitchStreamRecorder` holds the rules for start, change, end and restart. They apply to events and to the results of the reconciliation alike.
-- **Reconciliation**: `TwitchReconciler` checks the session, the subscriptions and the live state. It runs on startup, after every new session, after saving the settings and hourly. It is repeated after five minutes when an answer could have been outdated, even when another run takes place in between, and shortly after a temporary failure.
+- **Reconciliation**: `TwitchReconciler` checks the session, the subscriptions and the live state. It runs on startup, after every new session, after saving the settings, after a change of the notifications and hourly. It is repeated after five minutes when an answer could have been outdated, which includes every change of the notifications, even when another run takes place in between, and shortly after a temporary failure.
+- **Managing**: `TwitchNotificationService` validates and saves the notifications and looks new channels up. It never touches the subscriptions: adding, pausing, resuming and deleting request the reconciliation, which creates and deletes them. Channels and roles are only accepted when `ServerDirectoryProvider` offers them.
 - **Coverage**: Twitch does not tell when a missed end happened. `TwitchCoverage` knows for which streams the end would have been received, because the session was assigned and the subscription was enabled. Only for them the last message of a lost session proves that the stream was live until then; every doubt leads to an earlier time.
 
 `TwitchConnection` exposes the state of the connection to the web interface. The addresses and times are in `TwitchOptions`.
@@ -82,4 +85,6 @@ The pages are Razor components rendered on the server. Server interactivity is r
 
 - **Navigation**: `MainLayout` shows the links only to administrators. This is not the permission check; every page is protected by its endpoint.
 - **Settings page**: a static form without server interactivity. The field of the client secret is a plain `input` instead of `InputText`, because `InputText` writes the entered value back into the page.
+- **Twitch pages**: static forms as well. The options of a selection are rendered from a list of values and labels, because the static renderer never marks an option as selected when it is completely literal; saving would then silently change the stored selection. The text is entered in an `AnnouncementTextArea`, because HTML ignores the first line break in a text area; saving would otherwise remove a line break at the start of the text. Deleting is confirmed with a `details` element, which needs no script.
+- **Live channels**: the overview contains the component `LiveChannels`. When the database is not available, it shows a message instead of failing, because the overview also shows the state of the bot and of the connection to Twitch.
 - **Width**: all pages fit a screen that is 360 pixels wide. `PageWidthTests` measures them in a browser that runs as a container.

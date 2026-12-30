@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Pengu.Features.Twitch;
 using Pengu.Infrastructure.Database;
 using Pengu.Tests.Hosting;
+using Pengu.Tests.Infrastructure.Bot;
 using Pengu.Tests.Infrastructure.Database;
 
 namespace Pengu.Tests.Features.Twitch;
@@ -90,6 +91,11 @@ public sealed class TwitchApplication : IAsyncDisposable
     public Action<TwitchOptions>? Configure { get; set; }
 
     /// <summary>
+    /// Server of the bot, or <see langword="null"/> when the bot does not run; applies to the next start
+    /// </summary>
+    public DiscordStubServer? Server { get; set; }
+
+    /// <summary>
     /// Running application
     /// </summary>
     public PenguApplicationFactory Factory => _factory ?? throw new InvalidOperationException("The application is not running.");
@@ -166,6 +172,7 @@ public sealed class TwitchApplication : IAsyncDisposable
                        Clock = Clock,
                        Logs = Logs,
                        DatabaseFailures = DatabaseFailures,
+                       RunsBot = Server != null,
                        ConfigureTwitch = options =>
                                          {
                                              options.MinimumReconnectDelay = TimeSpan.FromMilliseconds(20);
@@ -178,6 +185,7 @@ public sealed class TwitchApplication : IAsyncDisposable
                                              Configure?.Invoke(options);
                                          }
                    };
+        _factory.Gateway.Server = Server;
 
         Assert.NotNull(_factory.Services);
     }

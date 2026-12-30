@@ -65,6 +65,11 @@ public sealed class TwitchServerStub : IAsyncDisposable
     public const string ChannelsRequest = "GET /helix/channels";
 
     /// <summary>
+    /// Name of the request that looks a user up
+    /// </summary>
+    public const string UsersRequest = "GET /helix/users";
+
+    /// <summary>
     /// Name of the request that assigns a session
     /// </summary>
     public const string AssignRequest = "PATCH /helix/eventsub/conduits/shards";
@@ -127,6 +132,11 @@ public sealed class TwitchServerStub : IAsyncDisposable
     /// Title and game by the user ID of the channel
     /// </summary>
     private readonly Dictionary<string, (string Title, string Game)> _channels = [];
+
+    /// <summary>
+    /// User ID and display name by the login name
+    /// </summary>
+    private readonly Dictionary<string, (string Id, string DisplayName)> _users = [];
 
     /// <summary>
     /// Number of issued tokens
@@ -336,6 +346,20 @@ public sealed class TwitchServerStub : IAsyncDisposable
         lock (_lock)
         {
             _channels[channel] = (title, game);
+        }
+    }
+
+    /// <summary>
+    /// Adds a user
+    /// </summary>
+    /// <param name="id">ID</param>
+    /// <param name="login">Login name</param>
+    /// <param name="displayName">Display name</param>
+    public void AddUser(string id, string login, string displayName)
+    {
+        lock (_lock)
+        {
+            _users[login] = (id, displayName);
         }
     }
 
@@ -650,6 +674,7 @@ public sealed class TwitchServerStub : IAsyncDisposable
                    "DELETE /helix/eventsub/subscriptions" => UnsubscribeAsync(context),
                    StreamsRequest => ListStreamsAsync(context),
                    ChannelsRequest => ListChannelsAsync(context),
+                   UsersRequest => ListUsersAsync(context),
                    _ => AnswerErrorAsync(context, HttpStatusCode.NotFound)
                };
     }
@@ -915,6 +940,28 @@ public sealed class TwitchServerStub : IAsyncDisposable
                                                                                                  game_name = channel.Value.Game
                                                                                              })
                                      ]);
+    }
+
+    /// <summary>
+    /// Lists users by their login name
+    /// </summary>
+    /// <param name="context">Context of the request</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private Task ListUsersAsync(HttpContext context)
+    {
+        var logins = context.Request.Query["login"];
+
+        return AnswerListAsync(context,
+                               HttpStatusCode.OK,
+                               [
+                                   .. Read(() => _users.ToList()).Where(user => logins.Contains(user.Key))
+                                                                 .Select(user => new
+                                                                                 {
+                                                                                     id = user.Value.Id,
+                                                                                     login = user.Key,
+                                                                                     display_name = user.Value.DisplayName
+                                                                                 })
+                               ]);
     }
 
     /// <summary>

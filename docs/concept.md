@@ -85,6 +85,11 @@ Secrets are encrypted with ASP.NET Core Data Protection. They are never logged o
 
 An administrator adds Twitch channels. For each channel they choose the Discord channel, the mention (none, one role or `@everyone`) and the text of the announcement with the placeholders `{streamer}`, `{title}`, `{game}` and `{url}`. A notification can be paused. A Twitch channel is configured at most once.
 
+- A channel is added by its name or its address, which the application looks up at Twitch.
+- The default text is `{streamer} is now live on Twitch!`. A text is required, has at most 500 characters and is rejected when it contains an unknown placeholder.
+- The bot needs the permissions *View Channel* and *Send Messages* in the Discord channel, and *Mention Everyone* when the mention is `@everyone` or a role that is not mentionable. A missing permission is shown but does not prevent saving.
+- Deleting a notification asks for confirmation and also deletes its recorded streams.
+
 ### 6.2 Detecting changes
 
 Twitch pushes changes through **EventSub**. The application receives them over an outgoing WebSocket connection that is assigned to a **conduit**, and does not poll for them. A conduit belongs to the Twitch application and holds the subscriptions independently of the connection. This needs neither a public endpoint nor a Twitch user sign-in; subscriptions made directly on a WebSocket would need a user token and are limited to a total cost of 10, which three subscriptions per channel exceed with the fourth channel.
@@ -97,9 +102,9 @@ Twitch pushes changes through **EventSub**. The application receives them over a
 - It stores the event and processes it separately from receiving, and ignores message IDs it has already processed.
 - Only streams of the type `live` count. Reruns, premieres and watch parties are neither recorded nor announced, because the Twitch API does not list them as live.
 - `stream.online` contains neither title nor game. They are read from the Twitch API when the event is processed.
-- On startup, after every new session, after a change of the Twitch settings and once per hour, the application reconciles: it restores missing or revoked subscriptions, removes orphaned ones of its own conduit and compares the live state once. This recovers events missed during a downtime or an interruption, because Twitch does not send them again. This is a safety net, not the detection.
+- On startup, after every new session, after a change of the Twitch settings, after a notification was added, paused, resumed or deleted, and once per hour, the application reconciles: it restores missing or revoked subscriptions, removes orphaned ones of its own conduit and compares the live state once. This recovers events missed during a downtime or an interruption, because Twitch does not send them again. This is a safety net, not the detection.
 - Twitch does not tell the time of an end that was missed, so the reconciliation records it as unknown.
-- When a session, a subscription or a stream was new, the reconciliation is repeated after five minutes, because the Twitch API can still answer with an earlier state.
+- When a session, a subscription or a stream was new, and after a notification was added, paused, resumed or deleted, the reconciliation is repeated after five minutes, because the Twitch API can still answer with an earlier state.
 
 ### 6.3 Message
 

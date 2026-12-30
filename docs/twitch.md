@@ -28,9 +28,37 @@ Enter both values on the *Settings* page of the web interface. Pengu checks them
 
 The secret is stored encrypted and never shown again. When it cannot be decrypted anymore, for example because the database was restored only partially, it counts as not set and has to be entered again.
 
+## Manage the notifications
+
+Select *Add channel* on the *Twitch* page. A notification consists of:
+
+- **Twitch channel**: the name as it appears in the address of the channel, or the address itself, for example `https://www.twitch.tv/name`. It cannot be changed afterwards; add another notification instead. Every channel can be added once.
+- **Discord channel**: a text or announcement channel of the server.
+- **Mention**: nobody, `@everyone` or one role.
+- **Text**: at most 500 characters. These placeholders are replaced:
+
+| Placeholder | Value |
+|---|---|
+| `{streamer}` | Display name of the channel |
+| `{title}` | Title of the stream |
+| `{game}` | Name of the game |
+| `{url}` | Address of the channel |
+
+*Pause* stops observing a channel until *Resume*. *Delete* asks for confirmation and also deletes the recorded streams of the channel.
+
+### Missing permissions
+
+The page warns when the bot lacks a permission in the selected Discord channel. It names the first missing one of:
+
+1. *View Channel*
+2. *Send Messages*
+3. *Mention Everyone*, which is only needed for `@everyone` and for a role that not everybody can mention
+
+The notification is saved in any case. Grant the permission to the bot or its role in the permissions of the Discord channel or in the server settings. The invitation in [discord.md](discord.md#invite-the-bot) does not grant these permissions; they are only needed once Pengu sends announcements.
+
 ## State of the connection
 
-The *Overview* page shows the state:
+The *Overview* page lists the channels that are live and shows the state:
 
 | State | Meaning |
 |---|---|

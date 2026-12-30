@@ -3,7 +3,7 @@
 Pengu is a self-hosted multi-purpose Discord bot with a web interface.
 
 > [!NOTE]
-> Pengu is in early development. So far it contains the foundation: a bot with a `/ping` command and a web interface with a sign-in for the administrators of the Discord server, which shows the state of the bot and of the connection to Twitch and has a settings page for the Twitch credentials. Twitch notifications cannot be added yet.
+> Pengu is in early development. So far it contains the foundation: a bot with a `/ping` command and a web interface with a sign-in for the administrators of the Discord server, which shows the state of the bot and of the connection to Twitch and has a settings page for the Twitch credentials. Twitch notifications can be managed, but nothing is announced yet.
 
 ## Technology
 
@@ -19,7 +19,7 @@ The bot and the web interface run in one application.
 
 - [Project concept](docs/concept.md): scope, architecture and domain rules
 - [Discord application](docs/discord.md): create the bot, token, sign-in, invitation
-- [Twitch application](docs/twitch.md): create the application, client ID, client secret, state of the connection
+- [Twitch application](docs/twitch.md): create the application, client ID, client secret, notifications, state of the connection
 - [Operations](docs/operations.md): container, configuration, database, backup, health and updates
 
 ## Development

@@ -274,6 +274,28 @@ public sealed class TwitchApiClient
     }
 
     /// <summary>
+    /// Looks a user up by the login name
+    /// </summary>
+    /// <param name="credentials">Credentials</param>
+    /// <param name="login">Login name</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>User, or <see langword="null"/> when Twitch does not know the login name</returns>
+    public async Task<TwitchUser?> GetUserAsync(TwitchCredentials credentials, string login, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var page = await SendAsync<TwitchPage<TwitchUser>>(credentials, HttpMethod.Get, $"users?login={Uri.EscapeDataString(login)}", null, cancellationToken);
+
+            return page.Data.FirstOrDefault();
+        }
+        catch (TwitchApiException exception) when (exception.StatusCode == HttpStatusCode.BadRequest)
+        {
+            // Twitch answers with this status when no login name can look like this.
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Creates the exception for an answer that is not successful
     /// </summary>
     /// <param name="method">Method of the request</param>

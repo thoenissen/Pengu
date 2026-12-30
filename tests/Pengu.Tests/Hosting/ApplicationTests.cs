@@ -21,7 +21,7 @@ public class ApplicationTests : IAsyncDisposable
     #region Methods
 
     /// <summary>
-    /// The start page shows the state of the bot
+    /// The start page shows the state of the bot, although the live channels cannot be read
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -32,6 +32,7 @@ public class ApplicationTests : IAsyncDisposable
             var content = await client.GetStringAsync("/", TestContext.Current.CancellationToken);
 
             Assert.Contains("Disconnected", content, StringComparison.Ordinal);
+            Assert.Contains("The live channels are not available.", content, StringComparison.Ordinal);
         }
     }
 

@@ -6,7 +6,7 @@ using Pengu.Infrastructure.Bot;
 namespace Pengu.Components.Pages;
 
 /// <summary>
-/// Overview page with the state of the bot and of the connection to Twitch
+/// Overview page with the state of the bot and of the connection to Twitch, and the channels that are live
 /// </summary>
 public partial class Home
 {

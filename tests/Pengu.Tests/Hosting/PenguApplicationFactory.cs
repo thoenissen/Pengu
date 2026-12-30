@@ -257,6 +257,15 @@ public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
+    /// Waits until the running bot has received the server, which it does in the background
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task WaitForServerAsync()
+    {
+        return TwitchApplication.WaitAsync(() => Services.GetRequiredService<ServerDirectoryProvider>().GetDirectory() != null, "received server");
+    }
+
+    /// <summary>
     /// Signs a user in
     /// </summary>
     /// <param name="userId">ID of the user</param>
