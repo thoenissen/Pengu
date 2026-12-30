@@ -8,7 +8,11 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+The maintainer accepted the recommendation (option A) for all three open questions of `01-planner.md`:
+
+1. Permissions checked in the selected channel: *View Channel* and *Send Messages* always; *Mention Everyone* only when the mention is `@everyone` or a role that is not mentionable.
+2. Default text `{streamer} is now live on Twitch!`; a text is required and has at most 500 characters.
+3. Deleting asks for confirmation: *Delete* unfolds a sentence and a second button on the same page.
 
 ## Decisions
 
@@ -22,4 +26,4 @@ None yet.
 
 ## Next step
 
-Waits for the maintainer's answers to the three open questions of `01-planner.md` (permissions checked, default text and length, confirmation of a deletion). Then the planner folds them into `02-planner.md`, and the plan reviewer runs.
+The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
