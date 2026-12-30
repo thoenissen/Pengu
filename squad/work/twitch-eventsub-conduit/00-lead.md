@@ -29,9 +29,9 @@ Answer to the open question of `02-planner.md`: option A. A restarted stream con
 
 ## Follow-up candidates
 
-- Note 4 of `07-reviewer.md`: the title and game of a stream start that comes from an event can stay outdated for up to an hour; this becomes visible with #10. Undecided.
-- `02-planner.md`: the criterion of #11 that the message shows how long the stream lasted does not hold for a missed end any more. Undecided.
+- Outdated title and game after a stream start (`07-reviewer.md`, note 4): the maintainer has #10 extended instead of a new issue. Done.
+- Criterion of #11 on the duration (`02-planner.md`): the maintainer has the issue adapted. Done.
 
 ## Next step
 
-The review passed (`09-reviewer.md`). The run waits for the maintainer's decision on the follow-up candidates; then `squad/work/twitch-eventsub-conduit/` is deleted and the pull request opened.
+Delete `squad/work/twitch-eventsub-conduit/` and open the pull request.
