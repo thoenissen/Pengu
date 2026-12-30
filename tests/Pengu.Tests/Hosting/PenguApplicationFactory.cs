@@ -10,21 +10,28 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Mvc.Testing.Handlers;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
+using Npgsql;
+
+using Pengu.Features.Twitch;
+using Pengu.Features.Twitch.EventSub;
 using Pengu.Infrastructure.Access;
 using Pengu.Infrastructure.Bot;
 using Pengu.Infrastructure.Database;
+using Pengu.Tests.Features.Twitch;
 using Pengu.Tests.Infrastructure.Access;
 using Pengu.Tests.Infrastructure.Bot;
+using Pengu.Tests.Infrastructure.Database;
 
 namespace Pengu.Tests.Hosting;
 
 /// <summary>
 /// Starts the application under test with a given connection string. Discord is always replaced by stubs below the real
-/// clients, so that no test connects to it.
+/// clients, so that no test connects to it. Twitch is either replaced by a stub or not reachable.
 /// </summary>
 public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
 {
@@ -44,6 +51,11 @@ public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
     /// OAuth2 client secret
     /// </summary>
     public const string ClientSecret = "placeholder-client-secret";
+
+    /// <summary>
+    /// Address that refuses every connection
+    /// </summary>
+    private const string UnreachableAddress = "127.0.0.1:1";
 
     #endregion // Constants
 
@@ -134,6 +146,22 @@ public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
     /// Receives all log entries instead of the console; has to be set before the application starts
     /// </summary>
     public LogCollector? Logs { get; set; }
+
+    /// <summary>
+    /// Server that replaces Twitch, or <see langword="null"/> to prevent the application from connecting; has to be set before
+    /// the application starts
+    /// </summary>
+    public TwitchServerStub? Twitch { get; set; }
+
+    /// <summary>
+    /// Changes the times of the connection to Twitch; has to be set before the application starts
+    /// </summary>
+    public Action<TwitchOptions>? ConfigureTwitch { get; set; }
+
+    /// <summary>
+    /// Fails commands of the database; has to be set before the application starts
+    /// </summary>
+    public DatabaseFailureInterceptor? DatabaseFailures { get; set; }
 
     #endregion // Properties
 
@@ -243,6 +271,34 @@ public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
         return client;
     }
 
+    /// <summary>
+    /// Leads the application to the stub of Twitch, or prevents it from connecting
+    /// </summary>
+    /// <param name="services">Services of the application</param>
+    private void ReplaceTwitch(IServiceCollection services)
+    {
+        if (Twitch != null)
+        {
+            services.Configure<TwitchOptions>(Twitch.Configure);
+        }
+        else
+        {
+            services.Remove(services.Single(service => service.ImplementationType == typeof(EventSubService)));
+            services.Remove(services.Single(service => service.ImplementationType == typeof(TwitchEventService)));
+            services.Configure<TwitchOptions>(options =>
+                                              {
+                                                  options.TokenAddress = new Uri($"http://{UnreachableAddress}/token");
+                                                  options.ApiAddress = new Uri($"http://{UnreachableAddress}/");
+                                                  options.EventSubAddress = new Uri($"ws://{UnreachableAddress}/");
+                                              });
+        }
+
+        if (ConfigureTwitch != null)
+        {
+            services.Configure(ConfigureTwitch);
+        }
+    }
+
     #endregion // Methods
 
     #region WebApplicationFactory
@@ -283,6 +339,13 @@ public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
                                               services.Remove(services.Single(service => service.ImplementationType == typeof(BotService)));
                                           }
 
+                                          ReplaceTwitch(services);
+
+                                          if (DatabaseFailures != null)
+                                          {
+                                              services.ConfigureDbContext<PenguDbContext>(options => options.AddInterceptors(DatabaseFailures));
+                                          }
+
                                           if (ConfigureAccess != null)
                                           {
                                               services.Configure(ConfigureAccess);
@@ -304,6 +367,16 @@ public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
                                                                                           });
                                           }
                                       });
+    }
+
+    /// <inheritdoc/>
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+
+        // Every database has connection pools of its own, which would keep their connections for minutes after the test.
+        // The server allows only 100 connections.
+        NpgsqlConnection.ClearAllPools();
     }
 
     #endregion // WebApplicationFactory

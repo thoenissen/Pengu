@@ -13,7 +13,7 @@ All settings are required. Without one of them, the application stops and names 
 | `Discord__ServerId` | yes | ID of the Discord server, see [discord.md](discord.md#copy-the-server-id) |
 | `Discord__ClientSecret` | yes | OAuth2 client secret for the sign-in, see [discord.md](discord.md#set-up-the-sign-in) |
 
-The credentials of the Twitch application are not environment variables. An administrator enters the client ID and the client secret on the *Settings* page of the web interface; they apply without a restart.
+The credentials of the Twitch application are not environment variables. An administrator enters the client ID and the client secret on the *Settings* page of the web interface; they apply without a restart. [twitch.md](twitch.md) describes how to create the application.
 
 ## Container
 
@@ -57,6 +57,7 @@ Put the token, the server ID, the client secret and the database password into a
 
 - The container listens on port `8080`, runs as a non-root user and contains no shell.
 - Run exactly one instance per token.
+- The container needs outgoing connections to Discord and, for the Twitch notifications, to `id.twitch.tv`, `api.twitch.tv` and `eventsub.wss.twitch.tv` (WebSocket). Twitch needs no access to the container.
 
 ## Database
 
@@ -102,7 +103,7 @@ While Discord is not reachable, nobody can sign in, and signed-in administrators
 
 ## Health and logs
 
-- `GET /health` answers `200` while the web application runs and the database is reachable, and `503` when the database is lost. It does not cover the connection to Discord; the overview page shows its state.
+- `GET /health` answers `200` while the web application runs and the database is reachable, and `503` when the database is lost. It does not cover the connections to Discord and Twitch; the overview page shows their states.
 - Until the database is reachable for the first time after a start, the port is closed, so the reverse proxy answers with its own error, usually `502`.
 - Logs are written to the console as structured JSON.
 

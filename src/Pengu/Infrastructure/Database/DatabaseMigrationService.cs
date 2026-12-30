@@ -46,25 +46,6 @@ public sealed class DatabaseMigrationService : IHostedLifecycleService
     #region Methods
 
     /// <summary>
-    /// Finds the reason why the database is temporarily not available
-    /// </summary>
-    /// <param name="exception">Exception of a failed attempt</param>
-    /// <returns>The transient failure, or <see langword="null"/> when waiting does not fix the problem</returns>
-    private static NpgsqlException? FindTransientFailure(Exception exception)
-    {
-        // Entity Framework Core can wrap the exception of the database driver.
-        for (var current = exception; current != null; current = current.InnerException)
-        {
-            if (current is NpgsqlException { IsTransient: true } failure)
-            {
-                return failure;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
     /// Applies the pending migrations
     /// </summary>
     /// <param name="cancellationToken">Cancellation token</param>
@@ -116,7 +97,7 @@ public sealed class DatabaseMigrationService : IHostedLifecycleService
 
                 return;
             }
-            catch (Exception exception) when (FindTransientFailure(exception) is { } failure)
+            catch (Exception exception) when (DatabaseFailures.FindTransient(exception) is { } failure)
             {
                 _logger.LogWarning("The database is not reachable; the next attempt follows in {Delay} seconds: {Reason}",
                                    _retryDelay.TotalSeconds,

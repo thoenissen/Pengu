@@ -1,3 +1,8 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+using Pengu.Features.Twitch.Api;
+using Pengu.Features.Twitch.EventSub;
+
 namespace Pengu.Features.Twitch;
 
 /// <summary>
@@ -14,7 +19,20 @@ public static class TwitchServiceCollectionExtensions
     /// <returns>The service collection</returns>
     public static IServiceCollection AddPenguTwitch(this IServiceCollection services)
     {
+        services.AddOptions<TwitchOptions>();
+        services.AddHttpClient(TwitchTokenProvider.HttpClientName);
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<TwitchTokenProvider>();
+        services.AddSingleton<TwitchApiClient>();
+        services.AddSingleton<TwitchSignals>();
+        services.AddSingleton<TwitchConnection>();
+        services.AddSingleton<TwitchCoverage>();
         services.AddScoped<TwitchSettingsService>();
+        services.AddScoped<TwitchCredentialsCheckService>();
+        services.AddScoped<TwitchStreamRecorder>();
+        services.AddScoped<TwitchReconciler>();
+        services.AddHostedService<EventSubService>();
+        services.AddHostedService<TwitchEventService>();
 
         return services;
     }

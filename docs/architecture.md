@@ -9,7 +9,9 @@ One process hosts the bot and the web interface, so both share services and stat
 | Folder of `src/Pengu` | Purpose |
 |---|---|
 | `Features/<Feature>` | Interaction modules, pages and services of one feature |
-| `Features/Twitch` | Storage of the Twitch credentials; page for the notifications, which cannot be managed yet |
+| `Features/Twitch` | Twitch credentials, notifications, recorded streams and events; page for the notifications, which cannot be managed yet |
+| `Features/Twitch/Api` | Twitch API client and its app access token |
+| `Features/Twitch/EventSub` | WebSocket connection to Twitch |
 | `Infrastructure/Bot` | Connection to Discord: client, command registration, execution of interactions, bot state |
 | `Infrastructure/Access` | Sign-in with Discord, permission check, monitoring of open connections |
 | `Infrastructure/Database` | Database context, migrations and their execution on startup, database health check |
@@ -20,7 +22,7 @@ One process hosts the bot and the web interface, so both share services and stat
 
 1. The configuration is validated. `RequiredSettingsValidator` stops the application with one message that names every missing setting. Malformed values stop it as well; the message names the variable but never quotes the value, because it can contain a secret.
 2. `DatabaseMigrationService` applies the pending migrations. It waits while the database is not reachable, and stops the application on failures that waiting does not fix.
-3. The other hosted services start: the bot and the web server. They can rely on a complete schema.
+3. The other hosted services start: the bot, the connection to Twitch and the web server. They can rely on a complete schema.
 
 `PenguDbContext` also stores the Data Protection keys, so a new container can still decrypt what an earlier one encrypted. The keys themselves are not encrypted.
 
@@ -28,11 +30,13 @@ One process hosts the bot and the web interface, so both share services and stat
 
 ### Settings
 
-The table `Settings` holds the settings that are edited in the web interface, one row per key. `TwitchSettingsService` reads and saves the Twitch credentials:
+The table `Settings` holds the settings that are edited in the web interface, one row per key. It also holds the ID of the Twitch conduit, which is neither editable nor shown. `TwitchSettingsService` reads and saves the Twitch credentials:
 
 - It reads the database on every call and caches nothing, so saved settings apply without a restart.
 - The client secret is encrypted with Data Protection before it reaches the entity. The purpose contains the key of the setting, so an encrypted value cannot be moved to another one.
 - The status for the page only says whether a client secret is set. Saving without one keeps the stored secret.
+- A stored client secret that cannot be decrypted counts as not set. When the keys cannot be read from the database, the call fails instead, because the secret can still be valid.
+- Saving wakes the services of the [Twitch connection](#twitch). `TwitchCredentialsCheckService` then requests a token with the stored credentials, and the page shows the result.
 
 ## Bot
 
@@ -45,6 +49,20 @@ The table `Settings` holds the settings that are edited in the web interface, on
 `BotStatusProvider` exposes the state of the connection to the web interface.
 
 `ServerAdministratorSource` reads the roles of a member from the REST API, because the gateway only provides members with a privileged intent.
+
+## Twitch
+
+Two hosted services receive and process the events. They share the database and `TwitchSignals`, which wakes them.
+
+- **Receiving**: `EventSubService` looks up or creates the conduit, opens the WebSocket and assigns the session to the conduit. It stores every event and never waits for the Twitch API while it reads. The message ID is the primary key, so a message that is delivered twice is stored once. An event that cannot be stored ends the session; the reconciliation then recovers what was lost. This also applies to an event of a connection that is being replaced after a reconnect message.
+- **Processing**: `TwitchEventService` processes the stored events in the order of their receipt and runs the reconciliation in the same loop, so the two never change a stream at the same time. The effect of an event and its processed time are saved in one transaction. A failing event is repeated and given up after ten minutes; failures of the database do not count.
+- **Recording**: `TwitchStreamRecorder` holds the rules for start, change, end and restart. They apply to events and to the results of the reconciliation alike.
+- **Reconciliation**: `TwitchReconciler` checks the session, the subscriptions and the live state. It runs on startup, after every new session, after saving the settings and hourly. It is repeated after five minutes when an answer could have been outdated, even when another run takes place in between, and shortly after a temporary failure.
+- **Coverage**: Twitch does not tell when a missed end happened. `TwitchCoverage` knows for which streams the end would have been received, because the session was assigned and the subscription was enabled. Only for them the last message of a lost session proves that the stream was live until then; every doubt leads to an earlier time.
+
+`TwitchConnection` exposes the state of the connection to the web interface. The addresses and times are in `TwitchOptions`.
+
+The tests replace Twitch with `TwitchServerStub`, a server with the token endpoint, the API and the WebSocket.
 
 ## Access
 

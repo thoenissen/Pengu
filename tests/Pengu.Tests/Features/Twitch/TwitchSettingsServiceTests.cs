@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -165,7 +168,11 @@ public class TwitchSettingsServiceTests
                     context.Settings.Add(new Setting
                                          {
                                              Key = storedKey,
-                                             Value = "value"
+                                             Value = storedKey == TwitchSettingsService.ClientSecretKey
+                                                         ? scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>()
+                                                                                .CreateProtector("Pengu.Settings", TwitchSettingsService.ClientSecretKey)
+                                                                                .Protect("value")
+                                                         : "value"
                                          });
 
                     await context.SaveChangesAsync(TestContext.Current.CancellationToken);
@@ -178,6 +185,73 @@ public class TwitchSettingsServiceTests
                 Assert.Equal(storedKey == TwitchSettingsService.ClientIdKey ? "value" : null, status.ClientId);
                 Assert.Equal(storedKey == TwitchSettingsService.ClientSecretKey, status.IsClientSecretSet);
             }
+        }
+    }
+
+    /// <summary>
+    /// A client secret that cannot be decrypted counts as not set and can be replaced
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UndecryptableSecretCountsAsMissing()
+    {
+        await using (var factory = new PenguApplicationFactory(_connectionString))
+        {
+            await SaveAsync(factory.Services, "client", ClientSecret);
+
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                await scope.ServiceProvider.GetRequiredService<PenguDbContext>()
+                                           .Settings
+                                           .Where(setting => setting.Key == TwitchSettingsService.ClientSecretKey)
+                                           .ExecuteUpdateAsync(setters => setters.SetProperty(setting => setting.Value, "not encrypted"), TestContext.Current.CancellationToken);
+
+                var service = scope.ServiceProvider.GetRequiredService<TwitchSettingsService>();
+                var status = await service.GetStatusAsync(TestContext.Current.CancellationToken);
+
+                Assert.Equal("client", status.ClientId);
+                Assert.False(status.IsClientSecretSet);
+                Assert.Null(await service.GetCredentialsAsync(TestContext.Current.CancellationToken));
+            }
+
+            Assert.Equal(TwitchSettingsErrors.MissingClientSecret, await SaveAsync(factory.Services, "client", null));
+            Assert.Equal(TwitchSettingsErrors.None, await SaveAsync(factory.Services, "client", ClientSecret));
+            await AssertCredentialsAsync(factory.Services, "client", ClientSecret);
+        }
+    }
+
+    /// <summary>
+    /// A client secret does not count as missing when the keys cannot be read from the database
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UnreadableKeysAreNoMissingSecret()
+    {
+        await using (var factory = new PenguApplicationFactory(_connectionString))
+        {
+            await SaveAsync(factory.Services, "client", ClientSecret);
+        }
+
+        var failures = new DatabaseFailureInterceptor
+                       {
+                           Selector = command => command.Contains("DataProtectionKeys", StringComparison.Ordinal)
+                       };
+
+        await using (var factory = new PenguApplicationFactory(_connectionString)
+                                   {
+                                       DatabaseFailures = failures
+                                   })
+        {
+            await using (var scope = factory.Services.CreateAsyncScope())
+            {
+                var service = scope.ServiceProvider.GetRequiredService<TwitchSettingsService>();
+
+                await Assert.ThrowsAsync<CryptographicException>(() => service.GetCredentialsAsync(TestContext.Current.CancellationToken));
+            }
+
+            failures.Selector = null;
+
+            await AssertCredentialsAsync(factory.Services, "client", ClientSecret);
         }
     }
 
