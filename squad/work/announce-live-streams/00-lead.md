@@ -31,4 +31,4 @@ None yet.
 
 ## Next step
 
-The plan is approved. The implementer implements `06-planner.md` and writes `08-implementer.md`.
+The change is implemented. A fresh reviewer reviews it and writes `09-reviewer.md`. Repair rounds used: 0 of 3.
