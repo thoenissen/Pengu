@@ -8,7 +8,12 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+Questions as numbered in `01-planner.md`:
+
+1. How late an announcement may be sent for a start that came from an event: option B, as long as the stream is live. The 15 minutes stay limited to streams found by the reconciliation or by adding a channel.
+2. Unknown whether Discord created the message: option A, do not send again and show an error.
+3. Test message while the notification is paused: option A, allowed.
+4. Texts and content of the test message, placeholders and errors: accepted as proposed.
 
 ## Decisions
 
@@ -21,4 +26,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answers to the four open questions of `01-planner.md`. Then the planner folds them into `02-planner.md`.
+The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
