@@ -31,4 +31,4 @@ The maintainer accepted the recommendation (option A) for all three open questio
 
 ## Next step
 
-Repair round 1 is implemented (`08-implementer.md`). A fresh reviewer writes `09-reviewer.md`.
+The review passed (`09-reviewer.md`). The run waits for the maintainer's decision on the two follow-up candidates; then section 7 of the lead playbook (delete this folder, open the pull request).
