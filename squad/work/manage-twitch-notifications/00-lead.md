@@ -31,4 +31,4 @@ The maintainer accepted the recommendation (option A) for all three open questio
 
 ## Next step
 
-Repair round 1: a fresh implementer addresses findings 1 to 3 of `07-reviewer.md` and writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
+Repair round 1 is implemented (`08-implementer.md`). A fresh reviewer writes `09-reviewer.md`.
