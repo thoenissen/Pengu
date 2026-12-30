@@ -27,4 +27,4 @@ None yet.
 
 ## Next step
 
-Plan revision 1 of 2: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
+Waiting for the maintainer's answer to the question in `05-plan-reviewer.md` (error text when the bot is not on the server). Then plan revision 2 of 2: a fresh planner addresses the blocking findings 9 and 10 and the notes 11 and 12 in `06-planner.md`; then a fresh plan reviewer writes `07-plan-reviewer.md`.
