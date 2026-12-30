@@ -18,11 +18,12 @@ Verdict: running
 | Do not touch or push to `claude/sweet-cannon-8vvc2s` | #17 is implemented there in parallel; overlaps are resolved by merging `origin/main` | Run request |
 | The two notes of the plan review go to the implementer with the plan, without a plan revision | They are not blocking and concern one assertion and the wording of the documentation | `02-plan-reviewer.md` |
 | The review of 5809e1b was stopped without a verdict; it does not count as a round | `main` gained e2eac56 (#17, merged as #22), which conflicts with the branch | Maintainer request |
+| Names of deleted notifications are not refreshed, also while their message is still to be closed | A deleted notification is no longer shown; the closed message then only carries the old name. Mentioned in the pull request | `04-implementer.md` |
 
 ## Follow-up candidates
 
-None yet.
+- `EventSubConnectionTests.FramesAreJoined` failed once in five runs while the Twitch stub was disposed (`04-implementer.md`). Undecided.
 
 ## Next step
 
-Implementer resolves the conflicts of merging `origin/main` (e2eac56) and writes `04-implementer.md`; then a fresh reviewer writes `05-reviewer.md`.
+Fresh reviewer reviews the merged branch and writes `05-reviewer.md`.
