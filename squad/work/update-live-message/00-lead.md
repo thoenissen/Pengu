@@ -23,6 +23,7 @@ The maintainer was also told, and did not object to: the message of a live strea
 |---|---|---|
 | Route both blocking findings and all notes of the plan review into revision 1 | The findings are internal and resolvable within the maintainer's answers; the notes are cheap to settle in the same revision | `03-plan-reviewer.md` |
 | The last error stays after a later successful change of a message; the concept states it, and the pull request mentions it | It follows the existing rule that only a new announcement or a test message clears the error | `03-plan-reviewer.md`, note 4 |
+| Notes 8 to 10 of the second plan review are settled during the implementation, without a plan revision: `docs/twitch.md` gets the sentence of note 8, the test of note 9 is added, and the reason of a temporary failure is logged once per series (note 10) | Small additions that do not change the approach | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -30,4 +31,4 @@ The maintainer was also told, and did not object to: the message of a live strea
 
 ## Next step
 
-A fresh planner writes revision 1 to `04-planner.md`, then a fresh plan reviewer writes `05-plan-reviewer.md`.
+The implementer implements `04-planner.md` and writes `06-implementer.md`. Then merge `origin/main` when behind, push, and spawn a fresh reviewer for `07-reviewer.md`.
