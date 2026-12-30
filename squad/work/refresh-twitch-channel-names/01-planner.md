@@ -2,13 +2,11 @@ Role: planner
 Commit: 5910312f640f40905fa6c91ad68e2cd55de63ce0
 Verdict: plan ready
 
-## #18
-
-### Goal
+## Goal
 
 After a streamer renames their Twitch channel, the Twitch page, the overview, the links to the channel and the messages of Pengu use the new login and display name by themselves, at the latest with the next hourly reconciliation. A channel that Twitch no longer returns keeps the names it has. A failure to read the names has no effect on anything else.
 
-### Acceptance criteria
+## Acceptance criteria
 
 | Criterion | Met by | Test |
 |---|---|---|
@@ -16,7 +14,7 @@ After a streamer renames their Twitch channel, the Twitch page, the overview, th
 | A channel that Twitch no longer returns keeps its stored names and does not affect other notifications. | The step only changes notifications whose user ID is in the answer | `TwitchReconcilerTests.MissingChannelKeepsNames` |
 | A failed refresh does not prevent the rest of the reconciliation. | The step runs through `RunStepAsync` and is the last one | `TwitchReconcilerTests.FailedNameRefreshDoesNotStopOtherSteps` |
 
-### Approach
+## Approach
 
 All production changes are in `src/Pengu/Features/Twitch`.
 
@@ -47,15 +45,15 @@ Decisions:
 | No new value in `TwitchReconciliationResult` | `RunStepAsync` already sets `TemporaryFailure` when the failure can pass, which repeats the run. Every other failure waits for the next regular run. A rename is not a reason for the five-minute follow-up. |
 | The message of a live stream is not edited because of a rename alone | It takes over the names with its next edit, at most ten minutes later through the refresh of the preview image. This is how a changed text already behaves (concept 6.4). `TwitchMessageUpdater` needs no change. |
 
-### Discord surface
+## Discord surface
 
 _None._
 
-### Data and configuration
+## Data and configuration
 
 _None._ `Login` and `DisplayName` exist and have no unique index, so two channels that swap names cannot conflict. No migration.
 
-### Concept and documentation
+## Concept and documentation
 
 - `docs/concept.md` 6.2, new bullet after the one that begins "On startup, after every new session": the reconciliation also reads the login and the display name of every channel by its user ID, also for paused notifications, and stores changed names. After a rename at Twitch, the new name is therefore used after an hour at the latest, as long as Twitch answers. A channel that Twitch no longer returns keeps its stored names.
 - `docs/concept.md` 6.4, bullet "A changed text or mention applies to the running message with its next edit and notifies nobody": add the changed name of the Twitch channel.
@@ -63,7 +61,7 @@ _None._ `Login` and `DisplayName` exist and have no unique index, so two channel
 - `docs/architecture.md`, bullet "Reconciliation": add the names to what `TwitchReconciler` checks, and that this is the last step and includes paused notifications.
 - `docs/twitch.md`, section "Manage the notifications", bullet "Twitch channel": after "It cannot be changed afterwards; add another notification instead.", say that a rename at Twitch is taken over automatically within about an hour. In "Announcements", add the name to the bullet about a changed text or mention.
 
-### Tests
+## Tests
 
 Test support, `tests/Pengu.Tests/Features/Twitch/TwitchServerStub.cs`:
 
@@ -86,26 +84,26 @@ Existing test that has to change:
 
 Other existing tests: the stub returns no user for channels without `AddUser`, so their names stay. Where `AddUser` is used with a running reconciliation (`TwitchAnnouncerTests`, `NotificationPagesTests.ChangesReachTwitch`), the names equal the ones that were stored when the channel was added.
 
-### Out of scope
+## Out of scope
 
 - Messages of ended streams keep the name they were last edited with, because nothing edits them anymore.
 - Applying the names that EventSub events carry. It would shorten the delay after a rename, but the hourly run meets every criterion.
 
-### Open questions
+## Open questions
 
 _None._
 
-### Notes
+## Notes
 
 - #18 depends on #9, which is closed.
 - `docker info` fails in this environment, so every new test except `UsersAreFoundById` runs only in CI.
 - Nothing was built or executed for this plan; the statements come from reading the code.
 - #17 is worked on in parallel on `claude/sweet-cannon-8vvc2s`. At the time of planning, that branch changes only files under `squad/work/`. Its issue also asks for changes to the concept, so conflicts in `docs/` are possible.
 
-### Revision
+## Revision
 
 _N/A._
 
-### Follow-up candidates
+## Follow-up candidates
 
 _None._
