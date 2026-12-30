@@ -32,4 +32,4 @@ None yet.
 
 ## Next step
 
-Repair round 1 of 3: a fresh implementer writes `10-implementer.md`; then a fresh reviewer writes `11-reviewer.md`.
+Repair round 1 of 3 is done. A fresh reviewer writes `11-reviewer.md`.
