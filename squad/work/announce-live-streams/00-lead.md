@@ -21,4 +21,4 @@ None yet.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answers to the four open questions of `01-planner.md`. Then the planner folds them into `02-planner.md`.
