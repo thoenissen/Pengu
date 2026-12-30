@@ -24,8 +24,8 @@ Verdict: running
 
 ## Follow-up candidates
 
-- `EventSubConnectionTests.FramesAreJoined` failed once in five runs while the Twitch stub was disposed (`04-implementer.md`). Decided: `pull request`, better diagnostics in this run, no issue.
+- `EventSubConnectionTests.FramesAreJoined` failed once in five runs while the Twitch stub was disposed (`04-implementer.md`). Decided: `pull request`, better diagnostics in this run, no issue. The cause was found and fixed as well (`06-implementer.md`).
 
 ## Next step
 
-Implementer adds the diagnostics and addresses the note of `05-reviewer.md`, and writes `06-implementer.md`; then a fresh reviewer writes `07-reviewer.md`.
+Fresh reviewer reviews the branch and writes `07-reviewer.md`; on `pass`, publish.
