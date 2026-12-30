@@ -94,6 +94,11 @@ public sealed class TwitchServerStub : IAsyncDisposable
     /// </summary>
     public const string SubscribeRequest = "POST /helix/eventsub/subscriptions";
 
+    /// <summary>
+    /// Path of the placeholder to which a missing image leads. It always exists, so following the redirect ends with a success.
+    /// </summary>
+    private const string PlaceholderPath = "/previews/404_preview.jpg";
+
     #endregion // Constants
 
     #region Fields
@@ -602,8 +607,7 @@ public sealed class TwitchServerStub : IAsyncDisposable
         }
         else
         {
-            // The placeholder itself exists.
-            context.Response.Redirect("/previews/404_preview.jpg");
+            context.Response.Redirect(PlaceholderPath);
         }
     }
 
@@ -694,7 +698,7 @@ public sealed class TwitchServerStub : IAsyncDisposable
         }
         else if (request.Name.StartsWith(PreviewRequest, StringComparison.Ordinal))
         {
-            AnswerImage(context, HasPreview);
+            AnswerImage(context, HasPreview || context.Request.Path == PlaceholderPath);
         }
         else if (request.Name.StartsWith(BoxArtRequest, StringComparison.Ordinal))
         {
