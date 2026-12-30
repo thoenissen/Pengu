@@ -27,7 +27,7 @@
             <p>Twitch channel: <strong id="channel-name">@_notification?.DisplayName</strong></p>
         }
 
-        @* The options come from lists, because only an option with a dynamic value is rendered as selected. *@
+        @* The options come from lists, because an option that is completely literal is never rendered as selected. *@
         <div class="field">
             <label for="discord-channel">Discord channel</label>
             <InputSelect id="discord-channel" @bind-Value="Input!.DiscordChannelId">
@@ -52,7 +52,7 @@
 
         <div class="field">
             <label for="text">Text</label>
-            <InputTextArea id="text" rows="4" aria-describedby="text-help" @bind-Value="Input!.Text" />
+            <AnnouncementTextArea id="text" rows="4" aria-describedby="text-help" @bind-Value="Input!.Text" />
             <span id="text-help">Placeholders: @PlaceholderText</span>
             <ValidationMessage For="() => Input!.Text" />
         </div>

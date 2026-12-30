@@ -364,6 +364,34 @@ public sealed class NotificationPagesTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Line breaks around the text survive saving without a change and showing the form again after an error
+    /// </summary>
+    /// <param name="text">Text</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData("\nHello")]
+    [InlineData("\n\nHello")]
+    [InlineData("\n\nHello\n\n")]
+    public async Task EditorKeepsSurroundingLineBreaks(string text)
+    {
+        var id = await AddNotificationAsync(text: text);
+        var stored = Describe(await GetNotificationsAsync());
+
+        using (var client = await SignInAsync())
+        {
+            Assert.True(NotificationForm.IsList(await NotificationForm.SubmitAsync(client, GetAddress(id))));
+            Assert.Equal(stored, Describe(await GetNotificationsAsync()));
+
+            var page = await NotificationForm.SubmitAsync(client, GetAddress(id), discordChannel: string.Empty);
+
+            Assert.Equal([DiscordChannelMessage], NotificationForm.GetMessages(page));
+            Assert.Equal(text, NotificationForm.GetText(page));
+            Assert.True(NotificationForm.IsList(await NotificationForm.SubmitAsync(client, GetAddress(id), page, discordChannel: $"{DiscordStubServer.GeneralId}")));
+            Assert.Equal(stored, Describe(await GetNotificationsAsync()));
+        }
+    }
+
+    /// <summary>
     /// A channel and a role that do not exist anymore are reported, and the editor does not select other ones instead
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -614,8 +642,9 @@ public sealed class NotificationPagesTests : IAsyncLifetime
     /// <param name="discordChannelId">ID of the Discord channel</param>
     /// <param name="mention">Who is mentioned</param>
     /// <param name="roleId">Mentioned role</param>
+    /// <param name="text">Text</param>
     /// <returns>ID</returns>
-    private async Task<int> AddNotificationAsync(string twitchUserId = "1000", ulong discordChannelId = DiscordStubServer.GeneralId, TwitchMention mention = TwitchMention.None, ulong? roleId = null)
+    private async Task<int> AddNotificationAsync(string twitchUserId = "1000", ulong discordChannelId = DiscordStubServer.GeneralId, TwitchMention mention = TwitchMention.None, ulong? roleId = null, string text = "{streamer}\nis live")
     {
         var notification = new TwitchNotification
                            {
@@ -625,7 +654,7 @@ public sealed class NotificationPagesTests : IAsyncLifetime
                                DiscordChannelId = discordChannelId,
                                Mention = mention,
                                MentionRoleId = roleId,
-                               Text = "{streamer}\nis live"
+                               Text = text
                            };
 
         await using (var scope = _factory.Services.CreateAsyncScope())
