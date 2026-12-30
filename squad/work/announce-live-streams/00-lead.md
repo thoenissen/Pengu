@@ -14,6 +14,7 @@ Questions as numbered in `01-planner.md`:
 2. Unknown whether Discord created the message: option A, do not send again and show an error.
 3. Test message while the notification is paused: option A, allowed.
 4. Texts and content of the test message, placeholders and errors: accepted as proposed.
+5. Announcement rejected by Discord for a missing permission or a missing Discord channel (question in `03-plan-reviewer.md`): option A. An error that does not resolve itself is final; nothing more is sent until the next stream. Repeating the request every minute has no benefit.
 
 ## Decisions
 
@@ -26,4 +27,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answer to the question under `Maintainer questions` in `03-plan-reviewer.md` (retry after a rejection whose cause is fixed). Then plan revision 1 of 2: a planner addresses every blocking finding and the notes in `04-planner.md`, followed by a fresh plan reviewer.
+Plan revision 1 of 2: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
