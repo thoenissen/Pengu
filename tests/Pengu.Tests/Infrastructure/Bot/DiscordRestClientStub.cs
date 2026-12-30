@@ -93,6 +93,21 @@ public sealed class DiscordRestClientStub : IRestClient
     private readonly ConcurrentDictionary<ulong, Func<RestResponse>> _messageFailures = new();
 
     /// <summary>
+    /// Accepted changes of messages
+    /// </summary>
+    private readonly ConcurrentQueue<DiscordRequest> _edits = new();
+
+    /// <summary>
+    /// Creates the answer to the change of a message by the ID of the channel; missing when the change is accepted
+    /// </summary>
+    private readonly ConcurrentDictionary<ulong, Func<RestResponse>> _editFailures = new();
+
+    /// <summary>
+    /// IDs of the deleted messages
+    /// </summary>
+    private readonly ConcurrentDictionary<ulong, bool> _deletedMessages = new();
+
+    /// <summary>
     /// ID of the last created message
     /// </summary>
     private long _lastMessageId = 700000000000001000;
@@ -105,6 +120,11 @@ public sealed class DiscordRestClientStub : IRestClient
     /// Requests that created a message, in their order
     /// </summary>
     public IReadOnlyList<DiscordRequest> Messages => [.. _messages];
+
+    /// <summary>
+    /// Requests that changed a message, in their order
+    /// </summary>
+    public IReadOnlyList<DiscordRequest> Edits => [.. _edits];
 
     /// <summary>
     /// ID of the last created message
@@ -189,12 +209,7 @@ public sealed class DiscordRestClientStub : IRestClient
     /// <param name="seconds">Seconds after which the client may try again</param>
     public void LimitMessages(ulong channelId, int seconds)
     {
-        _messageFailures[channelId] = () => CreateResponse(HttpStatusCode.TooManyRequests,
-                                                           $$"""{"message":"You are being rate limited.","retry_after":{{seconds}},"global":false}""",
-                                                           new Dictionary<string, string>
-                                                           {
-                                                               ["Retry-After"] = $"{seconds}"
-                                                           });
+        _messageFailures[channelId] = () => CreateRateLimit(seconds);
     }
 
     /// <summary>
@@ -226,12 +241,70 @@ public sealed class DiscordRestClientStub : IRestClient
     }
 
     /// <summary>
+    /// Rejects the changes of the messages in a channel, while new messages are still created
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    /// <param name="status">Status</param>
+    /// <param name="code">Error code of Discord</param>
+    /// <param name="message">Reason</param>
+    public void FailEdits(ulong channelId, HttpStatusCode status, int code = 0, string message = "Failed")
+    {
+        _editFailures[channelId] = () => CreateResponse(status, $$"""{"message":"{{message}}","code":{{code}}}""");
+    }
+
+    /// <summary>
+    /// Rejects the changes of the messages in a channel because of a rate limit
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    /// <param name="seconds">Seconds after which the client may try again</param>
+    public void LimitEdits(ulong channelId, int seconds)
+    {
+        _editFailures[channelId] = () => CreateRateLimit(seconds);
+    }
+
+    /// <summary>
+    /// Fails the requests that change a message in a channel as if Discord could not be reached
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    public void DisconnectEdits(ulong channelId)
+    {
+        _editFailures[channelId] = () => throw new HttpRequestException(HttpRequestError.ConnectionError, "Simulated failure");
+    }
+
+    /// <summary>
+    /// Accepts the changes of the messages in a channel again
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    public void AcceptEdits(ulong channelId)
+    {
+        _editFailures.TryRemove(channelId, out _);
+    }
+
+    /// <summary>
+    /// Deletes a message
+    /// </summary>
+    /// <param name="messageId">ID of the message</param>
+    public void DeleteMessage(ulong messageId)
+    {
+        _deletedMessages[messageId] = true;
+    }
+
+    /// <summary>
     /// Counts the requests that create a message, including the failed ones
     /// </summary>
     /// <returns>Number of requests</returns>
     public int CountMessageRequests()
     {
         return _requests.Count(request => GetMessageChannel(request) != null);
+    }
+
+    /// <summary>
+    /// Counts the requests that change a message, including the failed ones
+    /// </summary>
+    /// <returns>Number of requests</returns>
+    public int CountEditRequests()
+    {
+        return _requests.Count(request => GetEditedMessage(request) != null);
     }
 
     /// <summary>
@@ -288,6 +361,44 @@ public sealed class DiscordRestClientStub : IRestClient
         return new RestResponse(status,
                                 new Dictionary<string, string>(headers ?? new Dictionary<string, string>(), StringComparer.OrdinalIgnoreCase),
                                 new MemoryStream(Encoding.UTF8.GetBytes(content)));
+    }
+
+    /// <summary>
+    /// Creates the answer to a request that exceeds the rate limit
+    /// </summary>
+    /// <param name="seconds">Seconds after which the client may try again</param>
+    /// <returns>Answer</returns>
+    private static RestResponse CreateRateLimit(int seconds)
+    {
+        return CreateResponse(HttpStatusCode.TooManyRequests,
+                              $$"""{"message":"You are being rate limited.","retry_after":{{seconds}},"global":false}""",
+                              new Dictionary<string, string>
+                              {
+                                  ["Retry-After"] = $"{seconds}"
+                              });
+    }
+
+    /// <summary>
+    /// Creates the JSON of a message
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    /// <param name="messageId">ID of the message</param>
+    /// <returns>JSON</returns>
+    private static string CreateMessageContent(ulong channelId, ulong messageId)
+    {
+        return $$"""{"id":"{{messageId}}","channel_id":"{{channelId}}","author":{{CreateUser(ApplicationId)}},"content":"","timestamp":"2024-01-01T00:00:00+00:00","tts":false,"mention_everyone":false,"mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"pinned":false,"type":0,"flags":32768}""";
+    }
+
+    /// <summary>
+    /// Determines the message that a request changes
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <returns>IDs of the channel and of the message, or <see langword="null"/> for every other request</returns>
+    private static (ulong ChannelId, ulong MessageId)? GetEditedMessage(DiscordRequest request)
+    {
+        return request.Method == "PATCH" && request.Endpoint.Split('?')[0].Split('/') is ["channels", var channelId, "messages", var messageId]
+                   ? (ulong.Parse(channelId, CultureInfo.InvariantCulture), ulong.Parse(messageId, CultureInfo.InvariantCulture))
+                   : null;
     }
 
     /// <summary>
@@ -388,9 +499,31 @@ public sealed class DiscordRestClientStub : IRestClient
 
         _messages.Enqueue(request);
 
-        return CreateResponse(HttpStatusCode.OK,
-                              $$"""{"id":"{{id}}","channel_id":"{{channelId}}","author":{{CreateUser(ApplicationId)}},"content":"","timestamp":"2024-01-01T00:00:00+00:00","tts":false,"mention_everyone":false,"mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"pinned":false,"type":0,"flags":32768}""",
-                              MessageHeaders);
+        return CreateResponse(HttpStatusCode.OK, CreateMessageContent(channelId, (ulong)id), MessageHeaders);
+    }
+
+    /// <summary>
+    /// Changes a message unless it was deleted or the channel fails
+    /// </summary>
+    /// <param name="request">Request</param>
+    /// <param name="channelId">ID of the channel</param>
+    /// <param name="messageId">ID of the message</param>
+    /// <returns>Answer</returns>
+    private RestResponse EditMessage(DiscordRequest request, ulong channelId, ulong messageId)
+    {
+        if (_editFailures.TryGetValue(channelId, out var createFailure))
+        {
+            return createFailure();
+        }
+
+        if (_deletedMessages.ContainsKey(messageId))
+        {
+            return CreateResponse(HttpStatusCode.NotFound, """{"message":"Unknown Message","code":10008}""");
+        }
+
+        _edits.Enqueue(request);
+
+        return CreateResponse(HttpStatusCode.OK, CreateMessageContent(channelId, messageId));
     }
 
     /// <summary>
@@ -413,6 +546,11 @@ public sealed class DiscordRestClientStub : IRestClient
         if (GetMessageChannel(request) is { } channelId)
         {
             return CreateMessage(request, channelId);
+        }
+
+        if (GetEditedMessage(request) is { } message)
+        {
+            return EditMessage(request, message.ChannelId, message.MessageId);
         }
 
         var answer = FailureStatus == null

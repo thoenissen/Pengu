@@ -1,7 +1,7 @@
 namespace Pengu.Infrastructure.Bot;
 
 /// <summary>
-/// Result of sending a message
+/// Result of sending or editing a message
 /// </summary>
 public sealed class ServerMessageResult
 {
