@@ -447,6 +447,95 @@ public class TwitchReconcilerTests
     }
 
     /// <summary>
+    /// New names are stored, also for a paused notification, and a channel that Twitch does not return keeps its names
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task MissingChannelKeepsNames()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            await application.StartConnectedAsync();
+            await application.AddNotificationAsync("2000");
+            await application.AddNotificationAsync("3000", isPaused: true);
+
+            application.Twitch.AddUser("2000", "second", "Second");
+            application.Twitch.AddUser("3000", "third", "Third");
+
+            await application.ReconcileAsync();
+
+            Assert.Equal([(TwitchApplication.Channel, "login1000", "Name1000"), ("2000", "second", "Second"), ("3000", "third", "Third")],
+                         await GetNamesAsync(application));
+        }
+    }
+
+    /// <summary>
+    /// A deleted notification keeps its names, while the ones of the other notifications are stored
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletedNotificationKeepsNames()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            await application.StartConnectedAsync();
+            await application.DeleteNotificationAsync();
+            await application.AddNotificationAsync("2000");
+
+            application.Twitch.AddUser(TwitchApplication.Channel, "name", "Name");
+            application.Twitch.AddUser("2000", "second", "Second");
+
+            await application.ReconcileAsync();
+
+            Assert.Equal([("2000", "second", "Second")], await GetNamesAsync(application));
+            Assert.Equal("login1000",
+                         await application.UseDatabaseAsync(context => context.TwitchNotifications.IgnoreQueryFilters()
+                                                                                                  .Where(notification => notification.TwitchUserId == TwitchApplication.Channel)
+                                                                                                  .Select(notification => notification.Login)
+                                                                                                  .SingleAsync(TestContext.Current.CancellationToken)));
+        }
+    }
+
+    /// <summary>
+    /// When the names cannot be read, they stay and the rest of the reconciliation takes place. A later run stores them.
+    /// </summary>
+    /// <param name="status">Status of the failed request</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    public async Task FailedNameRefreshDoesNotStopOtherSteps(HttpStatusCode status)
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            await application.StartConnectedAsync();
+
+            var requests = application.Twitch.CountRequests(TwitchServerStub.UsersRequest);
+
+            application.Twitch.AddUser(TwitchApplication.Channel, "renamed", "Renamed");
+            application.Twitch.DeleteSubscriptions("stream.online");
+            application.Twitch.StartStream(TwitchApplication.Channel, "1", application.Now.AddMinutes(-10));
+            application.Twitch.OnRequest = request => Task.FromResult<HttpStatusCode?>(request.Name == TwitchServerStub.UsersRequest ? status : null);
+
+            await application.ReconcileAsync();
+
+            Assert.True(application.Twitch.CountRequests(TwitchServerStub.UsersRequest) > requests, "The names were not requested.");
+            Assert.Equal(["channel.update", "stream.offline", "stream.online"], GetEnabledTypes(application));
+            Assert.Equal("1", Assert.Single(await application.GetStreamsAsync()).TwitchStreamId);
+            Assert.Equal([(TwitchApplication.Channel, "login1000", "Name1000")], await GetNamesAsync(application));
+
+            // The failure must end with its step, otherwise the result of the whole run is lost.
+            Assert.Contains("Refreshing the names of the channels failed during the reconciliation", application.Logs.GetText(), StringComparison.Ordinal);
+
+            application.Twitch.OnRequest = null;
+
+            await application.ReconcileAsync();
+
+            Assert.Equal([(TwitchApplication.Channel, "renamed", "Renamed")], await GetNamesAsync(application));
+        }
+    }
+
+    /// <summary>
     /// An end during a downtime or an interruption is recorded without a time
     /// </summary>
     /// <param name="isRestarted">Value indicating whether the application is restarted; otherwise only the connection is lost</param>
@@ -1097,6 +1186,20 @@ public class TwitchReconcilerTests
 
                                            return Task.FromResult<HttpStatusCode?>(null);
                                        };
+    }
+
+    /// <summary>
+    /// Reads the stored names of all channels
+    /// </summary>
+    /// <param name="application">Application</param>
+    /// <returns>User ID, login and display name in the order of the user IDs</returns>
+    private static async Task<IReadOnlyList<(string TwitchUserId, string Login, string DisplayName)>> GetNamesAsync(TwitchApplication application)
+    {
+        var notifications = await application.UseDatabaseAsync(context => context.TwitchNotifications.AsNoTracking()
+                                                                                                     .OrderBy(notification => notification.TwitchUserId)
+                                                                                                     .ToListAsync(TestContext.Current.CancellationToken));
+
+        return [.. notifications.Select(notification => (notification.TwitchUserId, notification.Login, notification.DisplayName))];
     }
 
     /// <summary>

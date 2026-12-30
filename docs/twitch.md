@@ -32,7 +32,7 @@ The secret is stored encrypted and never shown again. When it cannot be decrypte
 
 Select *Add channel* on the *Twitch* page. A notification consists of:
 
-- **Twitch channel**: the name as it appears in the address of the channel, or the address itself, for example `https://www.twitch.tv/name`. It cannot be changed afterwards; add another notification instead. Every channel can be added once.
+- **Twitch channel**: the name as it appears in the address of the channel, or the address itself, for example `https://www.twitch.tv/name`. It cannot be changed afterwards; add another notification instead. When the streamer renames the channel at Twitch, Pengu takes over the new name automatically within about an hour. Every channel can be added once.
 - **Discord channel**: a text or announcement channel of the server.
 - **Mention**: nobody, `@everyone` or one role.
 - **Text**: at most 500 characters. These placeholders are replaced:
@@ -74,7 +74,7 @@ During the stream, Pengu edits the message without notifying anybody again:
 
 - A new title or game appears within seconds.
 - The preview image is refreshed every ten minutes. While Twitch has none, the last one stays.
-- A changed text or mention of the notification appears with the next of these updates. The message stays in its Discord channel when another one is selected.
+- A changed text or mention of the notification or a new name of the Twitch channel appears with the next of these updates. The message stays in its Discord channel when another one is selected.
 - While the notification is paused, the message of a live stream does not change until the notification is resumed or deleted.
 
 After the end, the message stays, without the preview image. It shows how long the stream lasted, or only that it has ended when Pengu missed the end. When the stream restarts within ten minutes, the same message is live again. A message that is deleted in Discord does not come back.

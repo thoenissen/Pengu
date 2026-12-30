@@ -59,11 +59,21 @@ public class EventSubConnectionTests
 
         await using (var twitch = await TwitchServerStub.StartAsync(TimeProvider.System))
         {
-            using (var connection = await ConnectAsync(twitch))
+            try
             {
-                await twitch.Sessions[0].SendAsync(text, 1001);
+                using (var connection = await ConnectAsync(twitch))
+                {
+                    await twitch.Sessions[0].SendAsync(text, 1001);
 
-                Assert.Equal(text, await connection.ReadAsync(TestContext.Current.CancellationToken));
+                    Assert.Equal(text, await connection.ReadAsync(TestContext.Current.CancellationToken));
+                }
+            }
+            catch (Exception exception)
+            {
+                // An exception while the stub is disposed would replace this one.
+                twitch.Report("The test", exception);
+
+                throw;
             }
         }
     }

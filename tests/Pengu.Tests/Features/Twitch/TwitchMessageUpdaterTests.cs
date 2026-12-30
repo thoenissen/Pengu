@@ -866,6 +866,33 @@ public partial class TwitchMessageUpdaterTests
     }
 
     /// <summary>
+    /// A new name of the channel does not cause an edit of its own and appears with the next refresh
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task NewNameAppliesToMessage()
+    {
+        await using (var application = await StartAnnouncedAsync())
+        {
+            application.Twitch.AddUser(TwitchApplication.Channel, "renamed", "Renamed");
+
+            await application.ReconcileAsync();
+
+            Assert.Empty(application.Edits);
+
+            application.Clock.Advance(_interval);
+
+            var content = await application.AssertEditsAsync(1);
+
+            Assert.Contains("Renamed is live", content, StringComparison.Ordinal);
+            Assert.Contains("https://www.twitch.tv/renamed", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("https://www.twitch.tv/login1000", content, StringComparison.Ordinal);
+
+            await application.AssertMessagesAsync(1);
+        }
+    }
+
+    /// <summary>
     /// A notification that is changed while its message is prepared applies with the new content, one that is paused meanwhile
     /// prevents the change, and one that is deleted meanwhile only closes the message
     /// </summary>

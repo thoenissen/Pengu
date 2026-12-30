@@ -56,7 +56,7 @@ public class EventSubServiceTests
             var connect = requests.ToList().IndexOf(TwitchServerStub.ConnectRequest);
 
             Assert.Equal([TwitchServerStub.TokenRequest, "GET /helix/eventsub/conduits", "POST /helix/eventsub/conduits"],
-                         requests.Take(connect).Where(request => request != TwitchServerStub.StreamsRequest && request != TwitchServerStub.ChannelsRequest));
+                         requests.Take(connect).Where(request => request is not (TwitchServerStub.StreamsRequest or TwitchServerStub.ChannelsRequest or TwitchServerStub.UsersRequest)));
             Assert.Contains(TwitchServerStub.AssignRequest, requests.Skip(connect));
             Assert.True(Assert.Single(application.Twitch.Sessions).IsAssigned);
             Assert.Equal(TwitchConnectionStatus.Connected, application.Connection.Status);

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -339,6 +340,20 @@ public sealed class TwitchServerStub : IAsyncDisposable
     }
 
     /// <summary>
+    /// Writes an exception and the current state of the server to the output of the test
+    /// </summary>
+    /// <param name="occasion">What failed</param>
+    /// <param name="exception">Exception</param>
+    public void Report(string occasion, Exception exception)
+    {
+        TestContext.Current.TestOutputHelper?.WriteLine($"""
+                                                         {occasion} failed: {exception}
+                                                         State of the Twitch stub after the failure:
+                                                         {Describe()}
+                                                         """);
+    }
+
+    /// <summary>
     /// Leads the application to this server
     /// </summary>
     /// <param name="options">Options of the application</param>
@@ -386,7 +401,7 @@ public sealed class TwitchServerStub : IAsyncDisposable
     }
 
     /// <summary>
-    /// Adds a user
+    /// Adds a user, or renames the one with the same ID
     /// </summary>
     /// <param name="id">ID</param>
     /// <param name="login">Login name</param>
@@ -395,6 +410,11 @@ public sealed class TwitchServerStub : IAsyncDisposable
     {
         lock (_lock)
         {
+            foreach (var previousLogin in _users.Where(user => user.Value.Id == id).Select(user => user.Key).ToList())
+            {
+                _users.Remove(previousLogin);
+            }
+
             _users[login] = (id, displayName);
         }
     }
@@ -1005,25 +1025,28 @@ public sealed class TwitchServerStub : IAsyncDisposable
     }
 
     /// <summary>
-    /// Lists users by their login name
+    /// Lists users by their login name or their ID
     /// </summary>
     /// <param name="context">Context of the request</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private Task ListUsersAsync(HttpContext context)
     {
         var logins = context.Request.Query["login"];
+        var ids = context.Request.Query["id"];
 
-        return AnswerListAsync(context,
-                               HttpStatusCode.OK,
-                               [
-                                   .. Read(() => _users.ToList()).Where(user => logins.Contains(user.Key))
-                                                                 .Select(user => new
-                                                                                 {
-                                                                                     id = user.Value.Id,
-                                                                                     login = user.Key,
-                                                                                     display_name = user.Value.DisplayName
-                                                                                 })
-                               ]);
+        return logins.Count + ids.Count is 0 or > 100
+                   ? AnswerErrorAsync(context, HttpStatusCode.BadRequest)
+                   : AnswerListAsync(context,
+                                     HttpStatusCode.OK,
+                                     [
+                                         .. Read(() => _users.ToList()).Where(user => logins.Contains(user.Key) || ids.Contains(user.Value.Id))
+                                                                       .Select(user => new
+                                                                                       {
+                                                                                           id = user.Value.Id,
+                                                                                           login = user.Key,
+                                                                                           display_name = user.Value.DisplayName
+                                                                                       })
+                                     ]);
     }
 
     /// <summary>
@@ -1048,6 +1071,19 @@ public sealed class TwitchServerStub : IAsyncDisposable
     }
 
     /// <summary>
+    /// Describes the received requests and the sessions for the output of a failed test
+    /// </summary>
+    /// <returns>Description</returns>
+    private string Describe()
+    {
+        return string.Join(Environment.NewLine,
+                           [
+                               $"Requests: {string.Join(", ", Requests)}",
+                               .. Sessions.Select(session => session.Describe())
+                           ]);
+    }
+
+    /// <summary>
     /// Runs a WebSocket session until it ends
     /// </summary>
     /// <param name="context">Context of the request</param>
@@ -1067,7 +1103,9 @@ public sealed class TwitchServerStub : IAsyncDisposable
                                                                               KeepAliveTimeout = PingTimeout ?? Timeout.InfiniteTimeSpan
                                                                           }))
         {
-            var session = new TwitchStubSession(socket, context.Abort);
+            // The context must not be used once the request ends, which can happen at the same time as the abort. The feature stays usable.
+            var lifetime = context.Features.GetRequiredFeature<IHttpRequestLifetimeFeature>();
+            var session = new TwitchStubSession(socket, lifetime.Abort);
 
             OnWelcome?.Invoke();
 
@@ -1155,12 +1193,27 @@ public sealed class TwitchServerStub : IAsyncDisposable
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
-        foreach (var session in Sessions.Where(session => session.HasEnded == false))
-        {
-            session.Drop();
-        }
+        var state = Describe();
 
-        await _application.DisposeAsync();
+        try
+        {
+            foreach (var session in Sessions.Where(session => session.HasEnded == false))
+            {
+                session.Drop();
+            }
+
+            await _application.DisposeAsync();
+        }
+        catch (Exception exception)
+        {
+            Report("Disposing the Twitch stub", exception);
+            TestContext.Current.TestOutputHelper?.WriteLine($"""
+                                                             State of the Twitch stub before it was disposed:
+                                                             {state}
+                                                             """);
+
+            throw;
+        }
     }
 
     #endregion // IAsyncDisposable

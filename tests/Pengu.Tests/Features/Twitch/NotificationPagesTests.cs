@@ -496,6 +496,46 @@ public sealed class NotificationPagesTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// After a rename at Twitch, the list and the overview show the new name and link to the new address by themselves
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RenamedChannelIsShownWithNewName()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            application.Configure = options => options.ReconciliationInterval = TimeSpan.FromMilliseconds(50);
+
+            await application.StartConnectedAsync();
+            await application.StartStreamAsync("1");
+
+            using (var client = await application.Factory.SignInAsync(DiscordRestClientStub.AdministratorId))
+            {
+                await AssertIsShownAsync("Name1000", "login1000");
+
+                application.Twitch.AddUser(TwitchApplication.Channel, "renamed", "Renamed");
+
+                await TwitchApplication.WaitAsync(() => application.UseDatabaseAsync(context => context.TwitchNotifications.AnyAsync(notification => notification.Login == "renamed",
+                                                                                                                                     TestContext.Current.CancellationToken)),
+                                                  "new name");
+
+                await AssertIsShownAsync("Renamed", "renamed");
+
+                async Task AssertIsShownAsync(string displayName, string login)
+                {
+                    foreach (var (address, selector) in new[] { (Notifications.Address, ".notifications h2 a"), ("/", "#live-channels a") })
+                    {
+                        var link = Assert.Single((await NotificationForm.OpenAsync(client, address)).QuerySelectorAll(selector));
+
+                        Assert.Equal(displayName, link.TextContent);
+                        Assert.Equal($"https://www.twitch.tv/{login}", link.GetAttribute("href"));
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// The button sends one message that is marked as a test and mentions nobody, also for a paused notification. It records no
     /// stream, and its success removes the last error.
     /// </summary>
