@@ -46,4 +46,5 @@ After the start, `/ping` answers on the server. The owner and members with the *
 | Feature | Gateway intents | Bot permissions |
 |---|---|---|
 | General (`/ping`) | `Guilds` | none |
+| Twitch notifications (selection of channels and roles in the web interface) | `Guilds` | none |
 | Sign-in to the web interface (OAuth2 scope `identify`) | none | none |
