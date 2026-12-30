@@ -103,6 +103,7 @@ Twitch pushes changes through **EventSub**. The application receives them over a
 - Only streams of the type `live` count. Reruns, premieres and watch parties are neither recorded nor announced, because the Twitch API does not list them as live.
 - `stream.online` contains neither title nor game. They are read from the Twitch API when the event is processed.
 - On startup, after every new session, after a change of the Twitch settings, after a notification was added, paused, resumed or deleted, and once per hour, the application reconciles: it restores missing or revoked subscriptions, removes orphaned ones of its own conduit and compares the live state once. This recovers events missed during a downtime or an interruption, because Twitch does not send them again. This is a safety net, not the detection.
+- The reconciliation also reads the login and the display name of every channel by its user ID, also for paused notifications, and stores changed names. After a rename at Twitch, the new name is therefore used after an hour at the latest, as long as Twitch answers. A channel that Twitch no longer returns keeps its stored names, and a failure to read the names does not prevent the other steps.
 - Twitch does not tell the time of an end that was missed, so the reconciliation records it as unknown.
 - When a session, a subscription or a stream was new, and after a notification was added, paused, resumed or deleted, the reconciliation is repeated after five minutes, because the Twitch API can still answer with an earlier state.
 - The reconciliation also runs five minutes after every stream start that comes from an event, because the Twitch API can still answer with the previous title and game at the start.
@@ -146,7 +147,7 @@ The message uses Components V2:
 - When a message was deleted in Discord, it is neither edited nor sent again.
 - When Discord rejects a change of the message, the error is shown at the notification and the change is not repeated by itself; the next change or refresh brings the message up to date. A rejected closing is not repeated. A failure that passes by itself and an unknown outcome are repeated, because an edit cannot create a second message.
 - The error stays when a later change of a message succeeds; only the next announcement or a test message clears it.
-- A changed text or mention applies to the running message with its next edit and notifies nobody.
+- A changed text or mention and a changed name of the Twitch channel apply to the running message with its next edit and notify nobody.
 - While a notification is paused, the message of a live stream stays unchanged until it is resumed. An end that was recorded before is still shown.
 - A message stays in its Discord channel when the notification gets another one.
 - While the stream is live, a message keeps its last preview image when there is no new one.
