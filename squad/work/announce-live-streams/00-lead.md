@@ -26,4 +26,4 @@ None yet.
 
 ## Next step
 
-The planner folds the answers into `02-planner.md`; then the plan reviewer writes `03-plan-reviewer.md`.
+Waiting for the maintainer's answer to the question under `Maintainer questions` in `03-plan-reviewer.md` (retry after a rejection whose cause is fixed). Then plan revision 1 of 2: a planner addresses every blocking finding and the notes in `04-planner.md`, followed by a fresh plan reviewer.
