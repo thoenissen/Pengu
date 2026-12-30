@@ -414,6 +414,48 @@ public class TwitchEventTests
     }
 
     /// <summary>
+    /// Twitch can answer with the previous title and game at the start of a stream. The reconciliation that follows the start corrects them.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task OutdatedTitleAtStartIsCorrected()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            application.Configure = options => options.FollowUpDelay = TimeSpan.FromMilliseconds(500);
+
+            await application.StartConnectedAsync();
+
+            // Nothing is new anymore, so the repetitions left from the start of the application find nothing to repeat.
+            application.Clock.Advance(TimeSpan.FromMinutes(10));
+
+            await application.ReconcileAsync();
+
+            var isIdle = false;
+
+            while (isIdle == false)
+            {
+                var runs = application.Twitch.CountRequests(TwitchServerStub.StreamsRequest);
+
+                await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+
+                isIdle = application.Twitch.CountRequests(TwitchServerStub.StreamsRequest) == runs;
+            }
+
+            await application.StartStreamAsync("1");
+
+            var stream = Assert.Single(await application.GetStreamsAsync());
+
+            Assert.Equal(("Title", "Game"), (stream.Title, stream.Game));
+
+            application.Twitch.SetChannel(TwitchApplication.Channel, "Current title", "Current game");
+            application.Clock.Advance(TimeSpan.FromMinutes(6));
+
+            await application.WaitForStreamAsync(entry => entry is { Title: "Current title", Game: "Current game" }, "corrected title and game");
+        }
+    }
+
+    /// <summary>
     /// Sends a change whose message ID is also its title and waits until it was processed
     /// </summary>
     /// <param name="application">Application</param>

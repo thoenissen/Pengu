@@ -220,13 +220,21 @@ public sealed class TwitchEventService : BackgroundService
             {
                 case EventSubTypes.StreamOnline when content.Type == TwitchStreamRecorder.LiveType:
                     {
-                        return await recorder.StartAsync(notification,
-                                                         GetValue(content.Id),
-                                                         content.StartedAt ?? throw new JsonException("The event contains no start."),
-                                                         _timeProvider.GetUtcNow() - twitchEvent.ReceivedAt < _options.EventOrderTolerance,
-                                                         null,
-                                                         twitchEvent,
-                                                         cancellationToken);
+                        var isRecorded = await recorder.StartAsync(notification,
+                                                                   GetValue(content.Id),
+                                                                   content.StartedAt ?? throw new JsonException("The event contains no start."),
+                                                                   _timeProvider.GetUtcNow() - twitchEvent.ReceivedAt < _options.EventOrderTolerance,
+                                                                   null,
+                                                                   twitchEvent,
+                                                                   cancellationToken);
+
+                        if (isRecorded)
+                        {
+                            // At the start of a stream, Twitch can still answer with the previous title and game.
+                            _followUps.Add(GetTimeAfter(_options.FollowUpDelay));
+                        }
+
+                        return isRecorded;
                     }
 
                 case EventSubTypes.StreamOffline:
