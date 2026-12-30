@@ -15,11 +15,13 @@ Questions as numbered in `01-planner.md`:
 3. Test message while the notification is paused: option A, allowed.
 4. Texts and content of the test message, placeholders and errors: accepted as proposed.
 5. Announcement rejected by Discord for a missing permission or a missing Discord channel (question in `03-plan-reviewer.md`): option A. An error that does not resolve itself is final; nothing more is sent until the next stream. Repeating the request every minute has no benefit.
+6. Error when the bot is not on the server anymore (question in `05-plan-reviewer.md`): option A, the new text `The bot is not a member of the server.` Answer 5 applies to this case as well.
 
 ## Decisions
 
 | Decision | Reason | Source |
 |---|---|---|
+| Finding 10: remove the exception instead of documenting it; a start that arrived as an event stays announceable while the stream is live, also when the event was given up | Follows maintainer answer 1 | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -27,4 +29,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer's answer to the question in `05-plan-reviewer.md` (error text when the bot is not on the server). Then plan revision 2 of 2: a fresh planner addresses the blocking findings 9 and 10 and the notes 11 and 12 in `06-planner.md`; then a fresh plan reviewer writes `07-plan-reviewer.md`.
+Plan revision 2 of 2: a fresh planner writes `06-planner.md`; then a fresh plan reviewer writes `07-plan-reviewer.md`.
