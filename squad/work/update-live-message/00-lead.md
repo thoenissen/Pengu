@@ -18,8 +18,8 @@ None yet.
 
 ## Follow-up candidates
 
-None yet.
+- `README.md` line 6 still says nothing is announced yet, outdated since #20 (`01-planner.md`): undecided.
 
 ## Next step
 
-Planner writes `01-planner.md`.
+Waiting for the maintainer's answers to the three open questions in `01-planner.md`. Then the planner folds them into `02-planner.md`, and a fresh plan reviewer reviews it.
