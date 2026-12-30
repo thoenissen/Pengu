@@ -378,6 +378,76 @@ public class TwitchAnnouncerTests
     }
 
     /// <summary>
+    /// A notification that is changed while its announcement is prepared is announced with the new content
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ChangeDuringPreparationIsUsed()
+    {
+        await using (var application = await StartAsync(TwitchMention.Everyone, text: "Old text"))
+        {
+            application.Twitch.OnRequest = async request =>
+                                           {
+                                               if (request.Name.StartsWith(TwitchServerStub.PreviewRequest, StringComparison.Ordinal))
+                                               {
+                                                   await application.UseDatabaseAsync(context => context.TwitchNotifications.ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.Mention, TwitchMention.None)
+                                                                                                                                                                  .SetProperty(notification => notification.Text, "New text")
+                                                                                                                                                                  .SetProperty(notification => notification.DiscordChannelId, DiscordStubServer.NewsId),
+                                                                                                                                                TestContext.Current.CancellationToken));
+                                               }
+
+                                               return null;
+                                           };
+
+            await application.StartStreamAsync("1");
+            await application.AssertMessagesAsync(1);
+
+            var message = Assert.Single(application.Messages);
+
+            Assert.StartsWith($"channels/{DiscordStubServer.NewsId}/", message.Endpoint, StringComparison.Ordinal);
+            Assert.Contains("New text", message.Content, StringComparison.Ordinal);
+            Assert.DoesNotContain("Old text", message.Content, StringComparison.Ordinal);
+            Assert.DoesNotContain("everyone", message.Content, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// A notification that gets another Discord channel while an earlier stream is announced is not rejected because of the previous one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ChangeDuringEarlierAnnouncementIsUsed()
+    {
+        await using (var application = await StartAsync())
+        {
+            application.Discord.DisconnectMessages(DiscordStubServer.GeneralId);
+            application.Discord.DisconnectMessages(DiscordStubServer.NewsId);
+
+            await StartTwoStreamsAsync(application);
+
+            // From here on, every pass announces both streams.
+            await application.SynchronizeAsync();
+
+            application.Twitch.OnRequest = async request =>
+                                           {
+                                               if (request.Name.StartsWith($"{TwitchServerStub.PreviewRequest}live_user_login{TwitchApplication.Channel}-", StringComparison.Ordinal))
+                                               {
+                                                   await application.UseDatabaseAsync(context => context.TwitchNotifications.ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.DiscordChannelId, DiscordStubServer.GeneralId),
+                                                                                                                                                TestContext.Current.CancellationToken));
+                                                   await application.Factory.Gateway.DeleteChannelAsync(DiscordStubServer.NewsId);
+                                               }
+
+                                               return null;
+                                           };
+
+            await AcceptMessagesAsync(application);
+            await application.AssertMessagesAsync(2);
+
+            Assert.All(application.Messages, message => Assert.StartsWith($"channels/{DiscordStubServer.GeneralId}/", message.Endpoint, StringComparison.Ordinal));
+        }
+    }
+
+    /// <summary>
     /// A restart that the reconciliation finds has the limit of a discovered stream, although an event told about the first start
     /// </summary>
     /// <param name="minutes">Minutes since the restart</param>
@@ -710,6 +780,43 @@ public class TwitchAnnouncerTests
     }
 
     /// <summary>
+    /// An exception while a stream is announced does not prevent the announcement of a later one
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ExceptionDoesNotAffectOtherNotifications()
+    {
+        await using (var application = await StartAsync())
+        {
+            var isFirstStream = false;
+
+            // The preview image is requested right before the record is claimed, so it tells which stream the command belongs to.
+            application.Twitch.OnRequest = request =>
+                                           {
+                                               if (request.Name.StartsWith(TwitchServerStub.PreviewRequest, StringComparison.Ordinal))
+                                               {
+                                                   Volatile.Write(ref isFirstStream, request.Name.Contains($"login{TwitchApplication.Channel}-", StringComparison.Ordinal));
+                                               }
+
+                                               return Task.FromResult<HttpStatusCode?>(null);
+                                           };
+            application.DatabaseFailures.Selector = command => Volatile.Read(ref isFirstStream)
+                                                               && command.StartsWith("UPDATE \"TwitchStreams\"", StringComparison.Ordinal)
+                                                               && command.Contains("SET \"Announcement\"", StringComparison.Ordinal);
+
+            await StartTwoStreamsAsync(application);
+            await application.AssertMessagesAsync(1);
+
+            Assert.StartsWith($"channels/{DiscordStubServer.NewsId}/", Assert.Single(application.Messages).Endpoint, StringComparison.Ordinal);
+            Assert.NotEqual(0, application.DatabaseFailures.Failures);
+
+            application.DatabaseFailures.Selector = null;
+
+            await application.AssertMessagesAsync(2);
+        }
+    }
+
+    /// <summary>
     /// A failure that passes by itself is repeated until the message is sent
     /// </summary>
     /// <param name="isRateLimit">Value indicating whether a rate limit prevents the message; otherwise there is no connection</param>
@@ -978,6 +1085,29 @@ public class TwitchAnnouncerTests
         application.Twitch.EndStream(TwitchApplication.Channel);
 
         return application.PublishAsync("stream.offline", TwitchMessages.CreateEnd(TwitchApplication.Channel, streamId));
+    }
+
+    /// <summary>
+    /// Starts the stream 1 and one second later the stream 2 of another channel, which is announced in <see cref="DiscordStubServer.NewsId"/>.
+    /// Announcements that are due at the same time are sent in this order.
+    /// </summary>
+    /// <param name="application">Application</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private static async Task StartTwoStreamsAsync(TwitchApplication application)
+    {
+        const string otherChannel = "2000";
+
+        await application.AddNotificationAsync(otherChannel, discordChannelId: DiscordStubServer.NewsId);
+        await application.ReconcileAsync();
+        await application.WaitForSubscriptionsAsync(6);
+        await application.StartStreamAsync("1");
+
+        application.Clock.Advance(TimeSpan.FromSeconds(1));
+        application.Twitch.StartStream(otherChannel, "2");
+
+        Assert.True(await application.Twitch.PublishAsync(otherChannel, "stream.online", TwitchMessages.CreateStart(otherChannel, "2", application.Now)));
+
+        await TwitchApplication.WaitAsync(async () => (await application.GetStreamsAsync()).Count == 2, "both streams");
     }
 
     /// <summary>

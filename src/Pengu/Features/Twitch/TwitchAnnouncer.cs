@@ -114,28 +114,20 @@ public sealed class TwitchAnnouncer
     {
         await SettleInterruptedAsync(stoppingToken);
 
-        var entries = await GetDueStreams().AsNoTracking()
+        var streams = await GetDueStreams().AsNoTracking()
                                            .OrderBy(stream => stream.LiveSince)
-                                           .Join(_context.TwitchNotifications,
-                                                 stream => stream.NotificationId,
-                                                 notification => notification.Id,
-                                                 (stream, notification) => new
-                                                                           {
-                                                                               Stream = stream,
-                                                                               Notification = notification
-                                                                           })
                                            .ToListAsync(stoppingToken);
         var isRetryRequired = false;
 
-        foreach (var entry in entries)
+        foreach (var stream in streams)
         {
             try
             {
-                isRetryRequired |= await AnnounceAsync(entry.Stream, entry.Notification, stoppingToken);
+                isRetryRequired |= await AnnounceAsync(stream, stoppingToken);
             }
             catch (Exception exception) when (stoppingToken.IsCancellationRequested == false)
             {
-                _logger.LogWarning(exception, "The stream {StreamId} could not be announced.", entry.Stream.TwitchStreamId);
+                _logger.LogWarning(exception, "The stream {StreamId} could not be announced.", stream.TwitchStreamId);
 
                 isRetryRequired |= TwitchFailures.IsTemporary(exception);
             }
@@ -153,8 +145,7 @@ public sealed class TwitchAnnouncer
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     public async Task SendTestAsync(int notificationId, CancellationToken cancellationToken)
     {
-        var notification = await _context.TwitchNotifications.AsNoTracking()
-                                                             .SingleOrDefaultAsync(entry => entry.Id == notificationId, cancellationToken);
+        var notification = await FindNotificationAsync(notificationId, cancellationToken);
 
         if (notification == null)
         {
@@ -211,6 +202,18 @@ public sealed class TwitchAnnouncer
     }
 
     /// <summary>
+    /// Reads the current content of a notification
+    /// </summary>
+    /// <param name="id">ID of the notification</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Notification, or <see langword="null"/> when it does not exist anymore</returns>
+    private Task<TwitchNotification?> FindNotificationAsync(int id, CancellationToken cancellationToken)
+    {
+        return _context.TwitchNotifications.AsNoTracking()
+                                           .SingleOrDefaultAsync(notification => notification.Id == id, cancellationToken);
+    }
+
+    /// <summary>
     /// Selects the records whose announcement may be sent now
     /// </summary>
     /// <returns>Query</returns>
@@ -262,11 +265,18 @@ public sealed class TwitchAnnouncer
     /// Announces a stream
     /// </summary>
     /// <param name="stream">Record</param>
-    /// <param name="notification">Notification of the channel</param>
     /// <param name="stoppingToken">Cancelled when the application stops</param>
     /// <returns><see langword="true"/> when the announcement has to be repeated</returns>
-    private async Task<bool> AnnounceAsync(TwitchStream stream, TwitchNotification notification, CancellationToken stoppingToken)
+    private async Task<bool> AnnounceAsync(TwitchStream stream, CancellationToken stoppingToken)
     {
+        // The announcements before this one took time, so the notification can have changed since the records were selected.
+        var notification = await FindNotificationAsync(stream.NotificationId, stoppingToken);
+
+        if (notification == null)
+        {
+            return false;
+        }
+
         // This comes before the requests to Twitch, so an attempt without a connection to Discord costs nothing.
         if (_sender.CheckChannel(notification.DiscordChannelId) is { } failure)
         {
@@ -290,6 +300,17 @@ public sealed class TwitchAnnouncer
             return TwitchFailures.IsTemporary(exception);
         }
 
+        var boxArtAddress = await _imageService.FindBoxArtAsync(stream.Game, stoppingToken);
+        var previewAddress = await _imageService.FindPreviewAsync(notification.Login, stoppingToken);
+
+        // The requests to Twitch took time as well. Otherwise someone could be mentioned whom an administrator has just removed.
+        notification = await FindNotificationAsync(stream.NotificationId, stoppingToken);
+
+        if (notification == null)
+        {
+            return false;
+        }
+
         var message = TwitchMessageBuilder.Build(new TwitchMessageContent
                                                  {
                                                      Login = notification.Login,
@@ -300,14 +321,14 @@ public sealed class TwitchAnnouncer
                                                      Title = stream.Title,
                                                      Game = stream.Game,
                                                      StartedAt = stream.StartedAt,
-                                                     BoxArtAddress = await _imageService.FindBoxArtAsync(stream.Game, stoppingToken),
-                                                     PreviewAddress = await _imageService.FindPreviewAsync(notification.Login, stoppingToken)
+                                                     BoxArtAddress = boxArtAddress,
+                                                     PreviewAddress = previewAddress
                                                  });
 
         stoppingToken.ThrowIfCancellationRequested();
 
-        // The requests to Twitch and the announcements before this one took time, so every condition is checked again. A claim that
-        // is saved but reported as cancelled would lose the announcement.
+        // For the same reason, every condition is checked again. A claim that is saved but reported as cancelled would lose the
+        // announcement.
         var claims = await GetDueStreams().Where(entry => entry.Id == stream.Id)
                                           .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Announcement, TwitchAnnouncementState.Sending), CancellationToken.None);
 
