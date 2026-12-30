@@ -6,10 +6,19 @@ using Discord.Net.WebSockets;
 namespace Pengu.Tests.Infrastructure.Bot;
 
 /// <summary>
-/// Replaces the gateway of Discord below the real client. The client becomes ready without any server.
+/// Replaces the gateway of Discord below the real client. By default the client becomes ready without any server.
 /// </summary>
 public sealed class DiscordGatewayStub : IWebSocketClient
 {
+    #region Properties
+
+    /// <summary>
+    /// Server that the client receives, or <see langword="null"/> for none; has to be set before the client connects
+    /// </summary>
+    public DiscordStubServer? Server { get; set; }
+
+    #endregion // Properties
+
     #region Methods
 
     /// <summary>
@@ -29,6 +38,17 @@ public sealed class DiscordGatewayStub : IWebSocketClient
 
         await SendEventAsync("INTERACTION_CREATE",
                              $$"""{"id":"{{id}}","application_id":"{{DiscordRestClientStub.ApplicationId}}","type":2,"token":"{{token}}","version":1,"channel_id":"700000000000000031",{{origin}},"data":{"id":"700000000000000032","name":"ping","type":1},"app_permissions":"0","entitlements":[],"authorizing_integration_owners":{},"attachment_size_limit":0}""");
+    }
+
+    /// <summary>
+    /// Deletes a text channel of the server
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task DeleteChannelAsync(ulong channelId)
+    {
+        return SendEventAsync("CHANNEL_DELETE",
+                              $$"""{"id":"{{channelId}}","guild_id":"{{DiscordRestClientStub.ServerId}}","type":0,"name":"deleted","position":0,"permission_overwrites":[]}""");
     }
 
     /// <summary>
@@ -53,6 +73,25 @@ public sealed class DiscordGatewayStub : IWebSocketClient
     }
 
     /// <summary>
+    /// Makes the client ready and sends the server, which is announced as unavailable before
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task SendReadyAsync()
+    {
+        var servers = Server == null
+                          ? string.Empty
+                          : $$"""{"id":"{{DiscordRestClientStub.ServerId}}","unavailable":true}""";
+
+        await SendEventAsync("READY",
+                             $$"""{"v":10,"user":{{DiscordRestClientStub.CreateUser(DiscordRestClientStub.ApplicationId)}},"session_id":"session","resume_gateway_url":"wss://gateway.example.com","guilds":[{{servers}}],"private_channels":[],"relationships":[],"application":{"id":"{{DiscordRestClientStub.ApplicationId}}","flags":0} }""");
+
+        if (Server != null)
+        {
+            await SendEventAsync("GUILD_CREATE", Server.CreateContent());
+        }
+    }
+
+    /// <summary>
     /// Answers a message of the client
     /// </summary>
     /// <param name="operation">Operation of the message</param>
@@ -62,8 +101,7 @@ public sealed class DiscordGatewayStub : IWebSocketClient
         return operation switch
                {
                    1 => SendTextAsync("""{"op":11}"""),
-                   2 => SendEventAsync("READY",
-                                       $$"""{"v":10,"user":{{DiscordRestClientStub.CreateUser(DiscordRestClientStub.ApplicationId)}},"session_id":"session","resume_gateway_url":"wss://gateway.example.com","guilds":[],"private_channels":[],"relationships":[],"application":{"id":"{{DiscordRestClientStub.ApplicationId}}","flags":0} }"""),
+                   2 => SendReadyAsync(),
                    _ => Task.CompletedTask
                };
     }

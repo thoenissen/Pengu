@@ -41,6 +41,7 @@ public static class BotServiceCollectionExtensions
         services.AddSingleton<DiscordSocketClient>();
         services.AddSingleton(serviceProvider => new InteractionService(serviceProvider.GetRequiredService<DiscordSocketClient>()));
         services.AddSingleton<BotStatusProvider>();
+        services.AddSingleton<ServerDirectoryProvider>();
         services.AddSingleton<ServerAdministratorSource>();
         services.AddSingleton<DiscordApplicationProvider>();
         services.AddHostedService<BotService>();
