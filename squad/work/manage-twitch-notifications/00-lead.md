@@ -20,6 +20,7 @@ The maintainer accepted the recommendation (option A) for all three open questio
 |---|---|---|
 | The run uses the branch `claude/stoic-mendel-f23zgn` | The session designates it | Lead playbook, section 1 |
 | The revision also covers notes 3 and 4 of `03-plan-reviewer.md` | Both correct statements of the plan at little cost | `03-plan-reviewer.md` |
+| The implementer applies notes 5 and 6 of `05-plan-reviewer.md` without another plan revision | A stricter test and a test folder that mirrors the source; neither changes the approach | `05-plan-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -28,4 +29,4 @@ The maintainer accepted the recommendation (option A) for all three open questio
 
 ## Next step
 
-First plan revision: a fresh planner writes `04-planner.md`; then a fresh plan reviewer writes `05-plan-reviewer.md`.
+The plan is approved. The implementer implements `04-planner.md` and writes `06-implementer.md`; then the reviewer runs.
