@@ -64,7 +64,7 @@ When a stream starts, Pengu sends one message with the mention, the text, the ti
 
 Usually the message follows within seconds. These are the exceptions:
 
-- While Discord is not reachable, Pengu tries again until the message is sent or the stream has ended.
+- While Discord is not reachable, Pengu tries again until the message is sent or the stream has ended. For the streams of the next point it stops 15 minutes after their start.
 - A stream that started while Pengu was not running or before its channel was added or resumed is only announced when it started less than 15 minutes ago.
 - A stream that restarts within ten minutes of its end does not get another message.
 - When Discord rejects the message, for example because of a missing permission, a deleted Discord channel or because the bot was removed from the server, it is not sent later. This also applies when the cause is corrected or the bot is invited again while the stream is live. The next stream is announced again.
