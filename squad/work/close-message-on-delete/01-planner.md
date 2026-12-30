@@ -4,13 +4,11 @@ Verdict: open questions
 
 The plan is complete for the recommended answer to both questions. Only another answer needs a revision.
 
-## #17
-
-### Goal
+## Goal
 
 When an administrator deletes a notification during a stream, its Discord message is closed instead of showing "Live since" forever. The notification disappears from the web interface at once, whether or not Discord can be reached; the message is closed in the background as soon as Discord allows it. When the channel is added again while the stream is live, no second message is sent; the existing message becomes live again.
 
-### Acceptance criteria
+## Acceptance criteria
 
 | Criterion | Met by | Test |
 |---|---|---|
@@ -21,7 +19,7 @@ When an administrator deletes a notification during a stream, its Discord messag
 
 The one case in which a message stays live is a **rejected** closing, for example because of a missing permission. That is the existing rule of concept 6.4 ("A rejected closing is not repeated"). The plan keeps it and documents it for deletions.
 
-### Approach
+## Approach
 
 **Decision: mark the notification as deleted and remove it later.** Closing needs the record (message ID, title, game, start) and the notification (text, mention, login), and at-most-once needs the record. Keeping both rows reuses the updater, its retries and the recorder.
 
@@ -70,16 +68,16 @@ The rest follows from existing code. When the stream is still live, `TwitchRecon
 
 **Checked:** the query shapes of steps 1 to 4 were translated in a scratch project with the EF Core and Npgsql versions of the repository. All produce a single SQL statement, including `LiveSince + limit`, and EF Core logs no warning about the filter and the required foreign key. They were not executed, because Docker is not available.
 
-### Discord surface
+## Discord surface
 
 _None._ The edit uses the existing permissions.
 
-### Data and configuration
+## Data and configuration
 
 - `TwitchNotification.DeletedAt` (nullable, `timestamp with time zone`), migration `AddTwitchNotificationDeletion`. The query filter causes no schema change. Existing rows are not deleted, so no data has to be converted.
 - No setting and no environment variable.
 
-### Concept and documentation
+## Concept and documentation
 
 `docs/concept.md`:
 
@@ -99,7 +97,7 @@ _None._ The edit uses the existing permissions.
 - *Updating*: ending the records of deleted notifications, and why only this step does it.
 - *Managing*: marking, query filter, taking over on adding.
 
-### Tests
+## Tests
 
 All are in `tests/Pengu.Tests/Features/Twitch` and carry `Category=Integration`, because they need PostgreSQL. They run only in CI here. Move the helpers `DeleteNotificationAsync` and `AddNotificationAsync` (like the page) from `TwitchAnnouncerTests` to `TwitchApplication` when `TwitchMessageUpdaterTests` needs them too. Write the first two tests first; they reproduce the two problems of the issue.
 
@@ -133,12 +131,12 @@ All are in `tests/Pengu.Tests/Features/Twitch` and carry `Category=Integration`,
 
 `MigrationTests.ModelMatchesMigrations` (runs without Docker) covers the migration.
 
-### Out of scope
+## Out of scope
 
 - Repeating a rejected closing. It would change the general rule of concept 6.4.
 - Showing messages that still have to be closed in the web interface. The log contains the failure.
 
-### Open questions
+## Open questions
 
 **1. What does the message show after its notification was deleted during a stream?** The issue leaves this open and names closing as an example.
 
@@ -155,22 +153,19 @@ The answer includes the confirmation text of the page: `Delete the notification 
 
 Both have one consequence: when Discord had *rejected* the announcement, deleting the notification and adding the channel again no longer triggers a new attempt for this stream, which works today within 15 minutes of the start. This matches concept 6.4 ("not sent again, also not after the cause was corrected").
 
-### Notes
+## Notes
 
+- No build or test was run, because the plan changes no code. `docker info` fails here.
 - #9, #10 and #11 are closed, and their code is on the branch. No criterion is met already.
 - With today's code, the second problem only occurs within 15 minutes of the start; later, the deadline of discovered streams prevents it. The existing test covers only 16 minutes.
 - Today, a deletion while an announcement is being sent also leaves a live message, because its ID can no longer be stored. The plan covers this.
 - When a stream restarts with a new Twitch ID between deleting and adding, the existing rule for an unknown end applies: the ten minutes count from the last time the stream was known to be live, which can be up to an hour before the deletion. The restart can then be announced as a new stream, like after a pause.
 - An outdated page that still shows a deleted notification acts on the channel again after it was added again, because the ID stays the same.
 
-### Revision
+## Revision
 
 _N/A._
 
-### Follow-up candidates
+## Follow-up candidates
 
 _None._
-
-## Whole run
-
-No build or test was run, because the plan changes no code. `docker info` fails here.
