@@ -19,6 +19,7 @@ Verdict: running
 | The two notes of the plan review go to the implementer with the plan, without a plan revision | They are not blocking and concern one assertion and the wording of the documentation | `02-plan-reviewer.md` |
 | The review of 5809e1b was stopped without a verdict; it does not count as a round | `main` gained e2eac56 (#17, merged as #22), which conflicts with the branch | Maintainer request |
 | Names of deleted notifications are not refreshed, also while their message is still to be closed | A deleted notification is no longer shown; the closed message then only carries the old name. Mentioned in the pull request | `04-implementer.md` |
+| The note on the word "It" in `docs/architecture.md` is not routed as a repair | The review passed and the meaning stays clear from the bullet | `05-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -26,4 +27,4 @@ Verdict: running
 
 ## Next step
 
-Fresh reviewer reviews the merged branch and writes `05-reviewer.md`.
+The review passed. The run waits for the maintainer's decision on the follow-up candidate; then delete `squad/work/refresh-twitch-channel-names/` and open the pull request.
