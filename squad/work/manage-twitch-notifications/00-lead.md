@@ -21,6 +21,8 @@ The maintainer accepted the recommendation (option A) for all three open questio
 | The run uses the branch `claude/stoic-mendel-f23zgn` | The session designates it | Lead playbook, section 1 |
 | The revision also covers notes 3 and 4 of `03-plan-reviewer.md` | Both correct statements of the plan at little cost | `03-plan-reviewer.md` |
 | The implementer applies notes 5 and 6 of `05-plan-reviewer.md` without another plan revision | A stricter test and a test folder that mirrors the source; neither changes the approach | `05-plan-reviewer.md` |
+| Finding 1 of `07-reviewer.md`: line breaks at the start of the text are preserved, not trimmed | The approved plan says an unchanged save keeps the stored values; trimming would be a new rule for the text | `07-reviewer.md` |
+| The repair also covers notes 2 and 3 of `07-reviewer.md` | Both correct statements in the documentation | `07-reviewer.md` |
 
 ## Follow-up candidates
 
@@ -29,4 +31,4 @@ The maintainer accepted the recommendation (option A) for all three open questio
 
 ## Next step
 
-The implementation is done (`06-implementer.md`). A fresh reviewer writes `07-reviewer.md`.
+Repair round 1: a fresh implementer addresses findings 1 to 3 of `07-reviewer.md` and writes `08-implementer.md`; then a fresh reviewer writes `09-reviewer.md`.
