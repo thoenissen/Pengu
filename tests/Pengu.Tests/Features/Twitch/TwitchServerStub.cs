@@ -386,7 +386,7 @@ public sealed class TwitchServerStub : IAsyncDisposable
     }
 
     /// <summary>
-    /// Adds a user
+    /// Adds a user, or renames the one with the same ID
     /// </summary>
     /// <param name="id">ID</param>
     /// <param name="login">Login name</param>
@@ -395,6 +395,11 @@ public sealed class TwitchServerStub : IAsyncDisposable
     {
         lock (_lock)
         {
+            foreach (var previousLogin in _users.Where(user => user.Value.Id == id).Select(user => user.Key).ToList())
+            {
+                _users.Remove(previousLogin);
+            }
+
             _users[login] = (id, displayName);
         }
     }
@@ -1005,25 +1010,28 @@ public sealed class TwitchServerStub : IAsyncDisposable
     }
 
     /// <summary>
-    /// Lists users by their login name
+    /// Lists users by their login name or their ID
     /// </summary>
     /// <param name="context">Context of the request</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     private Task ListUsersAsync(HttpContext context)
     {
         var logins = context.Request.Query["login"];
+        var ids = context.Request.Query["id"];
 
-        return AnswerListAsync(context,
-                               HttpStatusCode.OK,
-                               [
-                                   .. Read(() => _users.ToList()).Where(user => logins.Contains(user.Key))
-                                                                 .Select(user => new
-                                                                                 {
-                                                                                     id = user.Value.Id,
-                                                                                     login = user.Key,
-                                                                                     display_name = user.Value.DisplayName
-                                                                                 })
-                               ]);
+        return logins.Count + ids.Count is 0 or > 100
+                   ? AnswerErrorAsync(context, HttpStatusCode.BadRequest)
+                   : AnswerListAsync(context,
+                                     HttpStatusCode.OK,
+                                     [
+                                         .. Read(() => _users.ToList()).Where(user => logins.Contains(user.Key) || ids.Contains(user.Value.Id))
+                                                                       .Select(user => new
+                                                                                       {
+                                                                                           id = user.Value.Id,
+                                                                                           login = user.Key,
+                                                                                           display_name = user.Value.DisplayName
+                                                                                       })
+                                     ]);
     }
 
     /// <summary>

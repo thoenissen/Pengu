@@ -271,6 +271,26 @@ public sealed class TwitchApiClientTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// Users are found by their IDs, and more than 100 are split into several requests
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task UsersAreFoundById()
+    {
+        var ids = Enumerable.Range(1, 201).Select(id => $"{id}").ToList();
+
+        foreach (var id in ids)
+        {
+            _twitch.AddUser(id, $"login{id}", $"Name{id}");
+        }
+
+        var users = await Client.GetUsersAsync(_credentials, ids, TestContext.Current.CancellationToken);
+
+        Assert.Equal(ids.Select(id => (id, $"login{id}", $"Name{id}")), users.Select(user => (user.Id, user.Login, user.DisplayName)));
+        Assert.Equal(3, _twitch.CountRequests(TwitchServerStub.UsersRequest));
+    }
+
+    /// <summary>
     /// There is no user for an unknown login name and for one that Twitch considers malformed
     /// </summary>
     /// <param name="status">Status of the answer, or <see langword="null"/> for an empty list</param>

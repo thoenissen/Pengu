@@ -296,6 +296,18 @@ public sealed class TwitchApiClient
     }
 
     /// <summary>
+    /// Reads the current names of users
+    /// </summary>
+    /// <param name="credentials">Credentials</param>
+    /// <param name="twitchUserIds">User IDs</param>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>Users; the ones that Twitch does not know are missing</returns>
+    public Task<IReadOnlyList<TwitchUser>> GetUsersAsync(TwitchCredentials credentials, IReadOnlyCollection<string> twitchUserIds, CancellationToken cancellationToken)
+    {
+        return GetForChannelsAsync<TwitchUser>(credentials, "users?", "id", twitchUserIds, cancellationToken);
+    }
+
+    /// <summary>
     /// Looks a game up by its exact name
     /// </summary>
     /// <param name="credentials">Credentials</param>
