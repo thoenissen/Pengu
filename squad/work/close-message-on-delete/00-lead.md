@@ -22,6 +22,7 @@ The maintainer was also told, and did not object, that deleting and adding the c
 | Work on `claude/sweet-cannon-8vvc2s` | The session designates this branch | Session instructions |
 | The implementer applies notes 1 to 4 of `02-plan-reviewer.md` without a plan revision | They correct test details, comments and two concept sentences, not the approach | `02-plan-reviewer.md` |
 | The pull request names that a deleted notification is kept for at least two days | It departs from the current wording of concept 6.1 | `02-plan-reviewer.md`, note 5 |
+| Accept that adding a channel again also sets the deadline for an announcement in state `Sending` | It keeps the existing 15-minute rule of concept 6.4 and changes no rule | `03-implementer.md` |
 
 ## Follow-up candidates
 
@@ -29,4 +30,4 @@ None yet.
 
 ## Next step
 
-Implementer implements `01-planner.md` with the notes of `02-plan-reviewer.md` and writes `03-implementer.md`.
+Reviewer reviews the change and writes `04-reviewer.md`.
