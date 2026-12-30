@@ -21,7 +21,12 @@ public enum TwitchAnnouncementState
     Sending = 2,
 
     /// <summary>
-    /// The message exists and its ID is stored
+    /// The message exists and its ID is stored. From now on it is edited when it is not up to date.
     /// </summary>
-    Sent = 3
+    Sent = 3,
+
+    /// <summary>
+    /// The message was deleted in Discord; it is neither edited nor sent again
+    /// </summary>
+    Deleted = 4
 }

@@ -78,5 +78,44 @@ public sealed class TwitchStream
     /// </summary>
     public ulong? DiscordMessageId { get; set; }
 
+    /// <summary>
+    /// Title that the message shows, or <see langword="null"/> when its content is not known
+    /// </summary>
+    /// <remarks>
+    /// The message is out of date when this or one of the following values differs from the record.
+    /// </remarks>
+    public string? MessageTitle { get; set; }
+
+    /// <summary>
+    /// Name of the game that the message shows
+    /// </summary>
+    public string? MessageGame { get; set; }
+
+    /// <summary>
+    /// Address of the box art of <see cref="MessageGame"/>, or <see langword="null"/> when there is none
+    /// </summary>
+    public string? MessageBoxArtAddress { get; set; }
+
+    /// <summary>
+    /// Address of the preview image that the message shows, or <see langword="null"/> when there is none, which includes every
+    /// ended stream
+    /// </summary>
+    public string? MessagePreviewAddress { get; set; }
+
+    /// <summary>
+    /// Value indicating whether the message shows the stream as live
+    /// </summary>
+    public bool IsMessageLive { get; set; }
+
+    /// <summary>
+    /// End from which the duration in the message was calculated
+    /// </summary>
+    public DateTimeOffset? MessageEndedAt { get; set; }
+
+    /// <summary>
+    /// Last time at which the message was sent or Discord accepted or rejected a change of it
+    /// </summary>
+    public DateTimeOffset? MessageUpdatedAt { get; set; }
+
     #endregion // Properties
 }

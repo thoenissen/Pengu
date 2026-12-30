@@ -35,6 +35,11 @@ public sealed class ServerMessageSenderTests : IAsyncDisposable
     /// </summary>
     private const string MissingChannelError = "The Discord channel does not exist anymore.";
 
+    /// <summary>
+    /// ID of an existing message
+    /// </summary>
+    private const ulong MessageId = 700000000000000900;
+
     #endregion // Constants
 
     #region Fields
@@ -282,6 +287,97 @@ public sealed class ServerMessageSenderTests : IAsyncDisposable
     }
 
     /// <summary>
+    /// A message is changed with one request that keeps it as Components V2 and restricts the mentions, without reading it before
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task MessageIsEdited()
+    {
+        await _factory.WaitForSenderAsync();
+
+        var result = await EditAsync();
+
+        Assert.Equal((ServerMessageStatus.Sent, DiscordStubServer.GeneralId, MessageId, null), (result.Status, result.ChannelId, result.MessageId, result.Error));
+
+        var request = Assert.Single(_factory.Discord.Requests, request => request.Endpoint.Contains("/messages", StringComparison.Ordinal));
+
+        Assert.Equal("PATCH", request.Method);
+        Assert.StartsWith($"channels/{DiscordStubServer.GeneralId}/messages/{MessageId}", request.Endpoint, StringComparison.Ordinal);
+
+        using (var content = JsonDocument.Parse(request.Content!))
+        {
+            Assert.Equal((int)MessageFlags.ComponentsV2, content.RootElement.GetProperty("flags").GetInt32());
+            Assert.Equal("Text", content.RootElement.GetProperty("components")[0].GetProperty("content").GetString());
+            Assert.Equal("[]", content.RootElement.GetProperty("allowed_mentions").GetProperty("parse").GetRawText());
+        }
+    }
+
+    /// <summary>
+    /// A failed change tells whether the message still exists and whether it can have been changed. The request is never repeated.
+    /// </summary>
+    /// <param name="httpStatus">Status of the answer</param>
+    /// <param name="code">Error code of Discord</param>
+    /// <param name="status">Expected status</param>
+    /// <param name="error">Expected error</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound, 10008, ServerMessageStatus.Missing, "The message does not exist anymore.")]
+    [InlineData(HttpStatusCode.NotFound, 10003, ServerMessageStatus.Missing, MissingChannelError)]
+    [InlineData(HttpStatusCode.Forbidden, 50001, ServerMessageStatus.Rejected, "The bot lacks the permission View Channel in the Discord channel.")]
+    [InlineData(HttpStatusCode.BadRequest, 50035, ServerMessageStatus.Rejected, "Discord rejected the message: Simulated reason")]
+    [InlineData(HttpStatusCode.InternalServerError, 0, ServerMessageStatus.Unknown, "Discord did not confirm the change of the message.")]
+    public async Task FailedEditIsClassified(HttpStatusCode httpStatus, int code, ServerMessageStatus status, string error)
+    {
+        await _factory.WaitForSenderAsync();
+
+        _factory.Discord.FailEdits(DiscordStubServer.GeneralId, httpStatus, code, "Simulated reason");
+
+        AssertFailure(status, error, await EditAsync());
+        Assert.Equal(1, _factory.Discord.CountEditRequests());
+    }
+
+    /// <summary>
+    /// A rate limit and a missing connection leave the message unchanged and pass by themselves
+    /// </summary>
+    /// <param name="isRateLimit">Value indicating whether a rate limit prevents the change; otherwise there is no connection</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PreventedEditIsNotAvailable(bool isRateLimit)
+    {
+        await _factory.WaitForSenderAsync();
+
+        if (isRateLimit)
+        {
+            _factory.Discord.LimitEdits(DiscordStubServer.GeneralId, 30);
+        }
+        else
+        {
+            _factory.Discord.DisconnectEdits(DiscordStubServer.GeneralId);
+        }
+
+        AssertFailure(ServerMessageStatus.NotAvailable, NotReachableError, await EditAsync());
+        Assert.Equal(1, _factory.Discord.CountEditRequests());
+    }
+
+    /// <summary>
+    /// A channel that does not exist anymore took its messages with it, while a new message for it is rejected
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EditInMissingChannelIsMissing()
+    {
+        const ulong missingChannelId = 700000000000000098;
+
+        await _factory.WaitForSenderAsync();
+
+        AssertFailure(ServerMessageStatus.Missing, MissingChannelError, await EditAsync(missingChannelId));
+        AssertFailure(ServerMessageStatus.Rejected, MissingChannelError, await SendAsync(missingChannelId));
+        Assert.Equal(0, _factory.Discord.CountEditRequests() + _factory.Discord.CountMessageRequests());
+    }
+
+    /// <summary>
     /// Asserts the failure of a message
     /// </summary>
     /// <param name="status">Expected status</param>
@@ -305,6 +401,20 @@ public sealed class ServerMessageSenderTests : IAsyncDisposable
                                 new ComponentBuilderV2([new TextDisplayBuilder("Text")]).Build(),
                                 new AllowedMentions(AllowedMentionTypes.None),
                                 timeout ?? _timeout);
+    }
+
+    /// <summary>
+    /// Changes the message <see cref="MessageId"/> without notifying anybody
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    /// <returns>Result</returns>
+    private Task<ServerMessageResult> EditAsync(ulong channelId = DiscordStubServer.GeneralId)
+    {
+        return Sender.EditAsync(channelId,
+                                MessageId,
+                                new ComponentBuilderV2([new TextDisplayBuilder("Text")]).Build(),
+                                new AllowedMentions(AllowedMentionTypes.None),
+                                _timeout);
     }
 
     #endregion // Methods

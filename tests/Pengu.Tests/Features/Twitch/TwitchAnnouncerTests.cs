@@ -259,13 +259,13 @@ public class TwitchAnnouncerTests
         {
             await application.StartStreamAsync("1");
             await application.AssertMessagesAsync(1);
-            await EndStreamAsync(application, "1");
+            await application.EndStreamAsync("1");
 
             application.Clock.Advance(TimeSpan.FromMinutes(5));
 
             await application.StartStreamAsync("2");
             await application.AssertMessagesAsync(1);
-            await EndStreamAsync(application, "2");
+            await application.EndStreamAsync("2");
 
             application.Clock.Advance(TimeSpan.FromMinutes(11));
 
@@ -712,7 +712,7 @@ public class TwitchAnnouncerTests
 
             await application.StartStreamAsync("1");
             await application.WaitForLastErrorAsync(NotReachableError);
-            await EndStreamAsync(application, "1");
+            await application.EndStreamAsync("1");
             await AcceptMessagesAsync(application);
             await application.AssertMessagesAsync(0);
         }
@@ -729,7 +729,7 @@ public class TwitchAnnouncerTests
         {
             await application.StartStreamAsync("1");
             await application.AssertMessagesAsync(1);
-            await EndStreamAsync(application, "1");
+            await application.EndStreamAsync("1");
 
             application.Clock.Advance(TimeSpan.FromMinutes(11));
             application.Twitch.HasBoxArt = false;
@@ -943,7 +943,7 @@ public class TwitchAnnouncerTests
             Assert.Equal(requests, application.Discord.CountMessageRequests());
             Assert.Equal(error, await application.GetLastErrorAsync());
 
-            await EndStreamAsync(application, "1");
+            await application.EndStreamAsync("1");
 
             application.Clock.Advance(TimeSpan.FromMinutes(11));
 
@@ -1075,19 +1075,6 @@ public class TwitchAnnouncerTests
     }
 
     /// <summary>
-    /// Ends a stream with its event
-    /// </summary>
-    /// <param name="application">Application</param>
-    /// <param name="streamId">ID of the stream</param>
-    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private static Task EndStreamAsync(TwitchApplication application, string streamId)
-    {
-        application.Twitch.EndStream(TwitchApplication.Channel);
-
-        return application.PublishAsync("stream.offline", TwitchMessages.CreateEnd(TwitchApplication.Channel, streamId));
-    }
-
-    /// <summary>
     /// Starts the stream 1 and one second later the stream 2 of another channel, which is announced in <see cref="DiscordStubServer.NewsId"/>.
     /// Announcements that are due at the same time are sent in this order.
     /// </summary>
@@ -1198,20 +1185,9 @@ public class TwitchAnnouncerTests
     /// <param name="roleId">Mentioned role</param>
     /// <param name="text">Text</param>
     /// <returns>Application</returns>
-    private async Task<TwitchApplication> StartAsync(TwitchMention mention = TwitchMention.None, ulong? roleId = null, string text = "{streamer} is live")
+    private Task<TwitchApplication> StartAsync(TwitchMention mention = TwitchMention.None, ulong? roleId = null, string text = "{streamer} is live")
     {
-        var application = await TwitchApplication.CreateAsync(_fixture);
-
-        application.Server = new DiscordStubServer();
-        application.Start();
-
-        await application.AddNotificationAsync(TwitchApplication.Channel, mention: mention, roleId: roleId, text: text);
-        await application.SaveCredentialsAsync();
-        await application.WaitForSubscriptionsAsync(3);
-        await application.Factory.WaitForSenderAsync();
-        await application.SynchronizeAsync();
-
-        return application;
+        return TwitchApplication.StartWithBotAsync(_fixture, mention, roleId, text);
     }
 
     #endregion // Methods

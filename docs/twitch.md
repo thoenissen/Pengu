@@ -70,11 +70,24 @@ Usually the message follows within seconds. These are the exceptions:
 - When Discord rejects the message, for example because of a missing permission, a deleted Discord channel or because the bot was removed from the server, it is not sent later. This also applies when the cause is corrected or the bot is invited again while the stream is live. The next stream is announced again.
 - When Discord does not confirm the message, it may exist already, so it is not sent again.
 
+During the stream, Pengu edits the message without notifying anybody again:
+
+- A new title or game appears within seconds.
+- The preview image is refreshed every ten minutes. While Twitch has none, the last one stays.
+- A changed text or mention of the notification appears with the next of these updates. The message stays in its Discord channel when another one is selected.
+- While the notification is paused, the message of a live stream does not change.
+
+After the end, the message stays, without the preview image. It shows how long the stream lasted, or only that it has ended when Pengu missed the end. When the stream restarts within ten minutes, the same message is live again. A message that is deleted in Discord does not come back.
+
 ### Test message and last error
 
 *Send test message* sends a message with the current title and game of the channel. It is marked as a test, mentions nobody and can also be sent for a paused notification.
 
-When a message could not be sent, the page shows the *last error* at its notification. After correcting the cause, send a test message: it confirms the correction and clears the error. Otherwise the error stays until the next message succeeds; editing the notification does not clear it.
+When a message could not be sent or Discord rejected a change of it, the page shows the *last error* at its notification. After correcting the cause, send a test message: it confirms the correction and clears the error. Otherwise the error stays until the next announcement succeeds; neither editing the notification nor a later change of a message clears it.
+
+A rejected change is not repeated by itself. The next change or refresh brings the message up to date, but a message whose closing was rejected stays as it is.
+
+After another Discord channel was selected, the error can return: the message of a running stream is still updated in the previous channel until the stream ends.
 
 ## State of the connection
 

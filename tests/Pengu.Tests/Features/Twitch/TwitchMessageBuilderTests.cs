@@ -139,6 +139,31 @@ public class TwitchMessageBuilderTests
     }
 
     /// <summary>
+    /// After the end, the message shows the end instead of the start, with the duration when it is known
+    /// </summary>
+    /// <param name="seconds">Duration in seconds, or <see langword="null"/> when the end was missed</param>
+    /// <param name="text">Expected text</param>
+    [Theory]
+    [InlineData(null, "Stream ended")]
+    [InlineData(-1, "Stream ended after less than a minute")]
+    [InlineData(59, "Stream ended after less than a minute")]
+    [InlineData(60, "Stream ended after 1 min")]
+    [InlineData((59 * 60) + 59, "Stream ended after 59 min")]
+    [InlineData(60 * 60, "Stream ended after 1 h")]
+    [InlineData(((3 * 60) + 25) * 60, "Stream ended after 3 h 25 min")]
+    [InlineData(((26 * 60) + 5) * 60, "Stream ended after 26 h 5 min")]
+    public void EndReplacesStart(int? seconds, string text)
+    {
+        var components = GetContainer(TwitchMessageBuilder.Build(CreateContent(boxArtAddress: null,
+                                                                               previewAddress: null,
+                                                                               isEnded: true,
+                                                                               duration: seconds is { } value ? TimeSpan.FromSeconds(value) : null))).Components;
+
+        Assert.Equal([@"### A \*title\*", "Playing: Chess", text], components.OfType<TextDisplayComponent>().Select(component => component.Content));
+        Assert.Single(components.OfType<ActionRowComponent>());
+    }
+
+    /// <summary>
     /// The longest values that Twitch and the settings allow do not exceed the limit of Discord for all texts together
     /// </summary>
     [Fact]
@@ -180,6 +205,8 @@ public class TwitchMessageBuilderTests
     /// <param name="roleId">Mentioned role</param>
     /// <param name="text">Text</param>
     /// <param name="isTest">Value indicating whether it is a test message</param>
+    /// <param name="isEnded">Value indicating whether the stream has ended</param>
+    /// <param name="duration">Duration</param>
     /// <returns>Content</returns>
     private static TwitchMessageContent CreateContent(string title = "A *title*",
                                                       string game = "Chess",
@@ -188,7 +215,9 @@ public class TwitchMessageBuilderTests
                                                       TwitchMention mention = TwitchMention.None,
                                                       ulong? roleId = null,
                                                       string text = "{streamer} is live",
-                                                      bool isTest = false)
+                                                      bool isTest = false,
+                                                      bool isEnded = false,
+                                                      TimeSpan? duration = null)
     {
         return new TwitchMessageContent
                {
@@ -202,7 +231,9 @@ public class TwitchMessageBuilderTests
                    StartedAt = DateTimeOffset.FromUnixTimeSeconds(1700000000),
                    BoxArtAddress = boxArtAddress,
                    PreviewAddress = previewAddress,
-                   IsTest = isTest
+                   IsTest = isTest,
+                   IsEnded = isEnded,
+                   Duration = duration
                };
     }
 

@@ -48,6 +48,16 @@ public sealed class TwitchMessageContent
     public required DateTimeOffset StartedAt { get; init; }
 
     /// <summary>
+    /// Value indicating whether the stream has ended; the message then shows the end instead of the start
+    /// </summary>
+    public bool IsEnded { get; init; }
+
+    /// <summary>
+    /// Duration of an ended stream, or <see langword="null"/> when its end was missed
+    /// </summary>
+    public TimeSpan? Duration { get; init; }
+
+    /// <summary>
     /// Address of the box art, or <see langword="null"/> when there is none
     /// </summary>
     public string? BoxArtAddress { get; init; }

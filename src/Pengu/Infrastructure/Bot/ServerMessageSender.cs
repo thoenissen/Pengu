@@ -9,10 +9,10 @@ using Microsoft.Extensions.Options;
 namespace Pengu.Infrastructure.Bot;
 
 /// <summary>
-/// Sends messages to the channels of the server and tells whether a failed one can exist nevertheless
+/// Sends messages to the channels of the server, edits them and tells whether a failed request can have had an effect nevertheless
 /// </summary>
 /// <remarks>
-/// A message is never repeated here. Only the caller knows whether it may be sent again.
+/// A request is never repeated here. Only the caller knows whether a message may be sent again.
 /// </remarks>
 public sealed class ServerMessageSender
 {
@@ -22,6 +22,11 @@ public sealed class ServerMessageSender
     /// Error for an outcome that is not known
     /// </summary>
     public const string UnknownOutcomeError = "Discord did not confirm the message. It may be missing.";
+
+    /// <summary>
+    /// Error for a change whose outcome is not known
+    /// </summary>
+    private const string UnknownEditOutcomeError = "Discord did not confirm the change of the message.";
 
     /// <summary>
     /// Error for a bot without a connection
@@ -37,6 +42,11 @@ public sealed class ServerMessageSender
     /// Error for a missing channel
     /// </summary>
     private const string MissingChannelError = "The Discord channel does not exist anymore.";
+
+    /// <summary>
+    /// Error for a missing message
+    /// </summary>
+    private const string MissingMessageError = "The message does not exist anymore.";
 
     #endregion // Constants
 
@@ -85,7 +95,7 @@ public sealed class ServerMessageSender
     /// <returns>Failure, or <see langword="null"/> when nothing is known that prevents the message</returns>
     public ServerMessageResult? CheckChannel(ulong channelId)
     {
-        return FindChannel(channelId, out _);
+        return FindChannel(channelId, ServerMessageStatus.Rejected, out _);
     }
 
     /// <summary>
@@ -98,7 +108,7 @@ public sealed class ServerMessageSender
     /// <returns>Result</returns>
     public async Task<ServerMessageResult> SendAsync(ulong channelId, MessageComponent components, AllowedMentions allowedMentions, TimeSpan timeout)
     {
-        if (FindChannel(channelId, out var channel) is { } failure)
+        if (FindChannel(channelId, ServerMessageStatus.Rejected, out var channel) is { } failure)
         {
             return failure;
         }
@@ -133,6 +143,65 @@ public sealed class ServerMessageSender
     }
 
     /// <summary>
+    /// Replaces the content of a message of the bot in a channel of the server. This can be repeated without harm.
+    /// </summary>
+    /// <param name="channelId">ID of the channel</param>
+    /// <param name="messageId">ID of the message</param>
+    /// <param name="components">New content</param>
+    /// <param name="allowedMentions">Whom the message may mention; Discord notifies nobody of a change</param>
+    /// <param name="timeout">Longest duration of the request; there is no other way to cancel it, because the outcome would not be known</param>
+    /// <returns>Result</returns>
+    public async Task<ServerMessageResult> EditAsync(ulong channelId, ulong messageId, MessageComponent components, AllowedMentions allowedMentions, TimeSpan timeout)
+    {
+        // A deleted channel took its messages with it.
+        if (FindChannel(channelId, ServerMessageStatus.Missing, out var channel) is { } failure)
+        {
+            return failure;
+        }
+
+        using (var timeoutSource = new CancellationTokenSource(timeout))
+        {
+            try
+            {
+                await channel!.ModifyMessageAsync(messageId,
+                                                  properties =>
+                                                  {
+                                                      properties.Components = components;
+                                                      properties.AllowedMentions = allowedMentions;
+
+                                                      // Discord.Net only sets the flag on its own for a new message.
+                                                      properties.Flags = MessageFlags.ComponentsV2;
+                                                  },
+                                                  DiscordRequestOptions.CreateWithoutWaiting(timeoutSource.Token));
+
+                return new ServerMessageResult
+                       {
+                           Status = ServerMessageStatus.Sent,
+                           ChannelId = channelId,
+                           MessageId = messageId
+                       };
+            }
+            catch (HttpException exception) when (exception.DiscordCode is DiscordErrorCode.UnknownMessage or DiscordErrorCode.UnknownChannel)
+            {
+                return CreateFailure(ServerMessageStatus.Missing, exception.DiscordCode == DiscordErrorCode.UnknownMessage ? MissingMessageError : MissingChannelError);
+            }
+            catch (Exception exception)
+            {
+                var result = Classify(exception);
+
+                if (result.Status != ServerMessageStatus.Unknown)
+                {
+                    return result;
+                }
+
+                _logger.LogWarning(exception, "It is not known whether Discord changed the message {MessageId} in the channel {ChannelId}.", messageId, channelId);
+
+                return CreateFailure(ServerMessageStatus.Unknown, UnknownEditOutcomeError);
+            }
+        }
+    }
+
+    /// <summary>
     /// Creates the result for a failure
     /// </summary>
     /// <param name="status">Outcome</param>
@@ -151,7 +220,7 @@ public sealed class ServerMessageSender
     /// Determines the outcome of a failed request
     /// </summary>
     /// <param name="exception">Exception</param>
-    /// <returns>Result; the outcome is unknown unless the exception proves that there is no message</returns>
+    /// <returns>Result; the outcome is unknown unless the exception proves that the request had no effect</returns>
     private static ServerMessageResult Classify(Exception exception)
     {
         return exception switch
@@ -190,9 +259,10 @@ public sealed class ServerMessageSender
     /// Finds a channel of the server in the data of the gateway, so that no message can reach another server
     /// </summary>
     /// <param name="channelId">ID of the channel</param>
+    /// <param name="missingStatus">Outcome when the channel does not exist</param>
     /// <param name="channel">Channel, or <see langword="null"/> when there is a failure</param>
     /// <returns>Failure, or <see langword="null"/> when the channel was found</returns>
-    private ServerMessageResult? FindChannel(ulong channelId, out SocketTextChannel? channel)
+    private ServerMessageResult? FindChannel(ulong channelId, ServerMessageStatus missingStatus, out SocketTextChannel? channel)
     {
         channel = null;
 
@@ -222,7 +292,7 @@ public sealed class ServerMessageSender
         channel = server.GetTextChannel(channelId);
 
         return channel == null
-                   ? CreateFailure(ServerMessageStatus.Rejected, MissingChannelError)
+                   ? CreateFailure(missingStatus, MissingChannelError)
                    : null;
     }
 

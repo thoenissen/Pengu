@@ -53,8 +53,12 @@ public sealed class TwitchNotification
     public bool IsPaused { get; set; }
 
     /// <summary>
-    /// Reason why the last message could not be sent, or <see langword="null"/> when there was no failure
+    /// Reason why the last message could not be sent or why Discord rejected a later change of a message, or <see langword="null"/>
+    /// when there was no failure
     /// </summary>
+    /// <remarks>
+    /// Only sending a message clears it, not a successful change of one.
+    /// </remarks>
     public string? LastError { get; set; }
 
     #endregion // Properties

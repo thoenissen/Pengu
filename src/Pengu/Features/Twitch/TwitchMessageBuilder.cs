@@ -44,7 +44,7 @@ public static class TwitchMessageBuilder
             container.AddComponent(new MediaGalleryBuilder([new MediaGalleryItemProperties(new UnfurledMediaItemProperties(content.PreviewAddress))]));
         }
 
-        container.AddComponent(new TextDisplayBuilder($"Live since {TimestampTag.FormatFromDateTimeOffset(content.StartedAt, TimestampTagStyles.ShortDateTime)}"));
+        container.AddComponent(new TextDisplayBuilder(CreateState(content)));
         container.AddComponent(new ActionRowBuilder().WithButton(ButtonBuilder.CreateLinkButton("Watch on Twitch", address)));
 
         return new ComponentBuilderV2([
@@ -92,6 +92,45 @@ public static class TwitchMessageBuilder
                    TwitchMention.Everyone => $"@everyone {text}",
                    TwitchMention.Role when content.MentionRoleId is { } roleId => $"{MentionUtils.MentionRole(roleId)} {text}",
                    _ => text
+               };
+    }
+
+    /// <summary>
+    /// Creates the line that tells since when the stream is live or that it has ended
+    /// </summary>
+    /// <param name="content">Content</param>
+    /// <returns>Text</returns>
+    private static string CreateState(TwitchMessageContent content)
+    {
+        if (content.IsEnded == false)
+        {
+            return $"Live since {TimestampTag.FormatFromDateTimeOffset(content.StartedAt, TimestampTagStyles.ShortDateTime)}";
+        }
+
+        return content.Duration is { } duration
+                   ? $"Stream ended after {FormatDuration(duration)}"
+                   : "Stream ended";
+    }
+
+    /// <summary>
+    /// Formats a duration in hours and minutes, which are rounded down
+    /// </summary>
+    /// <param name="duration">Duration</param>
+    /// <returns>Text</returns>
+    private static string FormatDuration(TimeSpan duration)
+    {
+        if (duration < TimeSpan.FromMinutes(1))
+        {
+            return "less than a minute";
+        }
+
+        var hours = (int)duration.TotalHours;
+
+        return (hours, duration.Minutes) switch
+               {
+                   (0, var minutes) => $"{minutes} min",
+                   (_, 0) => $"{hours} h",
+                   (_, var minutes) => $"{hours} h {minutes} min"
                };
     }
 
