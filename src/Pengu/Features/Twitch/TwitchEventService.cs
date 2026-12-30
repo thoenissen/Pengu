@@ -13,8 +13,8 @@ namespace Pengu.Features.Twitch;
 /// </summary>
 /// <remarks>
 /// All of it runs in one loop, so a stream is never changed at the same time. Announcing follows the reconciliation, because
-/// it closes the records of streams that ended during a downtime. Updating is the last step, so a start is announced before other
-/// messages are maintained.
+/// the reconciliation closes the records of streams that ended during a downtime. Updating is the last step, so a start is
+/// announced before other messages are maintained.
 /// </remarks>
 public sealed class TwitchEventService : BackgroundService
 {
