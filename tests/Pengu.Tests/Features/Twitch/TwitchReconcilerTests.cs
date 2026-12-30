@@ -114,6 +114,63 @@ public class TwitchReconcilerTests
     }
 
     /// <summary>
+    /// A deleted notification is removed with its records after two days, also without credentials
+    /// </summary>
+    /// <param name="hasCredentials">Value indicating whether the credentials are complete</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeletedNotificationIsRemovedAfterTwoDays(bool hasCredentials)
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            if (hasCredentials)
+            {
+                await application.StartConnectedAsync();
+            }
+            else
+            {
+                application.Start();
+
+                await application.AddNotificationAsync(TwitchApplication.Channel);
+            }
+
+            await application.UseDatabaseAsync(async context =>
+                                               {
+                                                   context.TwitchStreams.Add(new TwitchStream
+                                                                             {
+                                                                                 NotificationId = await context.TwitchNotifications.Select(notification => notification.Id).SingleAsync(TestContext.Current.CancellationToken),
+                                                                                 TwitchStreamId = "1",
+                                                                                 Title = "Title",
+                                                                                 Game = "Game"
+                                                                             });
+
+                                                   return await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                                               });
+            await application.DeleteNotificationAsync();
+
+            application.Clock.Advance(TimeSpan.FromHours(47));
+
+            await application.ReconcileAsync();
+
+            Assert.Equal((1, 1), await CountAsync());
+
+            application.Clock.Advance(TimeSpan.FromHours(2));
+
+            await application.ReconcileAsync();
+
+            Assert.Equal((0, 0), await CountAsync());
+
+            async Task<(int Notifications, int Streams)> CountAsync()
+            {
+                return (await application.UseDatabaseAsync(context => context.TwitchNotifications.IgnoreQueryFilters().CountAsync(TestContext.Current.CancellationToken)),
+                        (await application.GetStreamsAsync()).Count);
+            }
+        }
+    }
+
+    /// <summary>
     /// A subscription that Twitch refuses does not prevent the others, and it is not requested again before the next regular run
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -409,6 +466,33 @@ public class TwitchReconcilerTests
 
             Assert.Equal([(TwitchApplication.Channel, "login1000", "Name1000"), ("2000", "second", "Second"), ("3000", "third", "Third")],
                          await GetNamesAsync(application));
+        }
+    }
+
+    /// <summary>
+    /// A deleted notification keeps its names, while the ones of the other notifications are stored
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletedNotificationKeepsNames()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            await application.StartConnectedAsync();
+            await application.DeleteNotificationAsync();
+            await application.AddNotificationAsync("2000");
+
+            application.Twitch.AddUser(TwitchApplication.Channel, "name", "Name");
+            application.Twitch.AddUser("2000", "second", "Second");
+
+            await application.ReconcileAsync();
+
+            Assert.Equal([("2000", "second", "Second")], await GetNamesAsync(application));
+            Assert.Equal("login1000",
+                         await application.UseDatabaseAsync(context => context.TwitchNotifications.IgnoreQueryFilters()
+                                                                                                  .Where(notification => notification.TwitchUserId == TwitchApplication.Channel)
+                                                                                                  .Select(notification => notification.Login)
+                                                                                                  .SingleAsync(TestContext.Current.CancellationToken)));
         }
     }
 

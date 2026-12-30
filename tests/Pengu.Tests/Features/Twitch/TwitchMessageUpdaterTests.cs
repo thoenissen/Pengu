@@ -689,6 +689,145 @@ public partial class TwitchMessageUpdaterTests
     }
 
     /// <summary>
+    /// Deleting a notification during a stream closes its message once, also while the notification is paused
+    /// </summary>
+    /// <param name="isPaused">Value indicating whether the notification is paused</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DeletedNotificationClosesMessage(bool isPaused)
+    {
+        await using (var application = await StartAnnouncedAsync())
+        {
+            await application.SetPausedAsync(isPaused);
+
+            application.Clock.Advance(TimeSpan.FromMinutes(5));
+
+            await application.DeleteNotificationAsync();
+
+            var content = await application.AssertEditsAsync(1);
+
+            Assert.StartsWith($"channels/{DiscordStubServer.GeneralId}/messages/{application.Discord.LastMessageId}", application.Edits[0].Endpoint, StringComparison.Ordinal);
+            Assert.Contains("\"Stream ended\"", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("Live since", content, StringComparison.Ordinal);
+            Assert.Contains("### Title", content, StringComparison.Ordinal);
+            Assert.Null(FindPreview(content));
+
+            application.Clock.Advance(_interval);
+
+            await application.AssertEditsAsync(1);
+        }
+    }
+
+    /// <summary>
+    /// When the channel is added again during the stream, its message is live again with the new text and stays in its Discord channel
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReaddedChannelContinuesMessage()
+    {
+        await using (var application = await StartAnnouncedAsync())
+        {
+            await application.DeleteNotificationAsync();
+            await application.AssertEditsAsync(1);
+            await application.SubmitNotificationAsync(DiscordStubServer.NewsId, "New text");
+
+            var content = await application.AssertEditsAsync(2);
+
+            Assert.StartsWith($"channels/{DiscordStubServer.GeneralId}/messages/{application.Discord.LastMessageId}", application.Edits[1].Endpoint, StringComparison.Ordinal);
+            Assert.Contains("Live since", content, StringComparison.Ordinal);
+            Assert.Contains("New text", content, StringComparison.Ordinal);
+            Assert.DoesNotContain("Stream ended", content, StringComparison.Ordinal);
+
+            await application.AssertMessagesAsync(1);
+        }
+    }
+
+    /// <summary>
+    /// An end that was recorded before the notification was deleted is shown with the duration
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task EndBeforeDeletionIsShown()
+    {
+        await using (var application = await StartAnnouncedAsync())
+        {
+            application.Discord.DisconnectEdits(DiscordStubServer.GeneralId);
+            application.Clock.Advance(TimeSpan.FromMinutes(5));
+
+            await application.EndStreamAsync("1");
+            await application.DeleteNotificationAsync();
+
+            application.Discord.AcceptEdits(DiscordStubServer.GeneralId);
+
+            Assert.Contains("\"Stream ended after 5 min\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// While Discord is not reachable, a notification can be deleted. Closing its message is repeated, also after a restart and when
+    /// the notification is old enough to be removed.
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task DeletionDuringOutageClosesMessage()
+    {
+        await using (var application = await StartAnnouncedAsync())
+        {
+            application.ConfigureDiscord = discord => discord.DisconnectEdits(DiscordStubServer.GeneralId);
+            application.ConfigureDiscord(application.Discord);
+
+            await application.DeleteNotificationAsync();
+
+            Assert.False(await application.UseDatabaseAsync(context => context.TwitchNotifications.AnyAsync(TestContext.Current.CancellationToken)));
+
+            await TwitchApplication.WaitAsync(() => application.Discord.CountEditRequests() >= 2, "repeated changes");
+
+            application.Clock.Advance(TimeSpan.FromDays(3));
+
+            await RestartAsync(application);
+            await TwitchApplication.WaitAsync(() => application.Discord.CountEditRequests() >= 2, "repeated changes after the restart");
+
+            Assert.Empty(application.Edits);
+
+            application.Discord.AcceptEdits(DiscordStubServer.GeneralId);
+
+            Assert.Contains("\"Stream ended\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+
+            await application.ReconcileAsync();
+
+            Assert.Empty(await application.GetStreamsAsync());
+        }
+    }
+
+    /// <summary>
+    /// When Discord rejects closing the message of a deleted notification, this is only logged and never repeated
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task RejectedClosingAfterDeletionIsFinal()
+    {
+        await using (var application = await StartAnnouncedAsync())
+        {
+            application.Discord.FailEdits(DiscordStubServer.GeneralId, HttpStatusCode.Forbidden, 50013, "Missing Permissions");
+
+            await application.DeleteNotificationAsync();
+
+            Assert.False(await application.UseDatabaseAsync(context => context.TwitchNotifications.AnyAsync(TestContext.Current.CancellationToken)));
+
+            await TwitchApplication.WaitAsync(() => application.Logs.GetText().Contains($"Discord rejected the update of the message of the stream 1: {PermissionError}", StringComparison.Ordinal), "logged rejection");
+
+            application.Discord.AcceptEdits(DiscordStubServer.GeneralId);
+            application.Clock.Advance(_interval);
+
+            await application.SynchronizeAsync();
+
+            Assert.Equal(1, application.Discord.CountEditRequests());
+        }
+    }
+
+    /// <summary>
     /// A changed text and mention appear with the next refresh, and the message stays in its Discord channel
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -754,15 +893,16 @@ public partial class TwitchMessageUpdaterTests
     }
 
     /// <summary>
-    /// A notification that is changed while its message is prepared applies with the new content, and one that is paused meanwhile
-    /// prevents the change
+    /// A notification that is changed while its message is prepared applies with the new content, one that is paused meanwhile
+    /// prevents the change, and one that is deleted meanwhile only closes the message
     /// </summary>
-    /// <param name="isPaused">Value indicating whether the notification is paused; otherwise it gets another text</param>
+    /// <param name="change">Change during the request for the preview image</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ChangeDuringPreparationIsUsed(bool isPaused)
+    [InlineData("text")]
+    [InlineData("pause")]
+    [InlineData("deletion")]
+    public async Task ChangeDuringPreparationIsUsed(string change)
     {
         await using (var application = await StartAnnouncedAsync())
         {
@@ -772,9 +912,28 @@ public partial class TwitchMessageUpdaterTests
                                            {
                                                if (request.Name.StartsWith(TwitchServerStub.PreviewRequest, StringComparison.Ordinal))
                                                {
-                                                   await application.UseDatabaseAsync(context => context.TwitchNotifications.ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.Text, "New text")
-                                                                                                                                                                  .SetProperty(notification => notification.IsPaused, isPaused),
-                                                                                                                                                TestContext.Current.CancellationToken));
+                                                   switch (change)
+                                                   {
+                                                       case "text":
+                                                           {
+                                                               await application.UseDatabaseAsync(context => context.TwitchNotifications.ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.Text, "New text"),
+                                                                                                                                                            TestContext.Current.CancellationToken));
+                                                           }
+                                                           break;
+
+                                                       case "pause":
+                                                           {
+                                                               await application.SetPausedAsync(true);
+                                                           }
+                                                           break;
+
+                                                       default:
+                                                           {
+                                                               await application.DeleteNotificationAsync();
+                                                           }
+                                                           break;
+                                                   }
+
                                                    Volatile.Write(ref hasChanged, true);
                                                }
 
@@ -786,13 +945,13 @@ public partial class TwitchMessageUpdaterTests
 
             Assert.True(Volatile.Read(ref hasChanged));
 
-            if (isPaused)
+            if (change == "pause")
             {
                 Assert.Equal(0, application.Discord.CountEditRequests());
             }
             else
             {
-                Assert.Contains("New text", Assert.Single(application.Edits).Content, StringComparison.Ordinal);
+                Assert.Contains(change == "text" ? "New text" : "\"Stream ended\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
             }
         }
     }

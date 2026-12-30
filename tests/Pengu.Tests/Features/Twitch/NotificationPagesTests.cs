@@ -658,7 +658,7 @@ public sealed class NotificationPagesTests : IAsyncLifetime
 
                 Assert.NotNull(details);
                 Assert.False(details.HasAttribute("open"));
-                Assert.Equal($"Delete the notification for {name}? Its recorded streams are deleted as well.", details.QuerySelector("p")?.TextContent);
+                Assert.Equal($"Delete the notification for {name}? The message of a running stream then shows that the stream has ended.", details.QuerySelector("p")?.TextContent);
                 Assert.Null(button.Closest("summary"));
             }
 

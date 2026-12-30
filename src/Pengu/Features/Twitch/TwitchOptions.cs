@@ -98,6 +98,12 @@ public sealed class TwitchOptions
     public TimeSpan EventRetention { get; set; } = TimeSpan.FromDays(1);
 
     /// <summary>
+    /// Time after which a deleted notification is removed with its recorded streams; as long as the longest stream that Twitch allows,
+    /// so the channel cannot be added again during the same stream afterwards
+    /// </summary>
+    public TimeSpan DeletionRetention { get; set; } = TimeSpan.FromDays(2);
+
+    /// <summary>
     /// Time between two reconciliations
     /// </summary>
     public TimeSpan ReconciliationInterval { get; set; } = TimeSpan.FromHours(1);

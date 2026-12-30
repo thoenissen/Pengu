@@ -329,6 +329,46 @@ public sealed class TwitchApplication : IAsyncDisposable
     }
 
     /// <summary>
+    /// Adds a notification for <see cref="Channel"/> like the page
+    /// </summary>
+    /// <param name="discordChannelId">ID of the Discord channel</param>
+    /// <param name="text">Text</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public async Task SubmitNotificationAsync(ulong discordChannelId = DiscordStubServer.GeneralId, string text = "{streamer} is live")
+    {
+        Twitch.AddUser(Channel, "name", "Name");
+
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            Assert.Equal(TwitchNotificationErrors.None,
+                         await scope.ServiceProvider.GetRequiredService<TwitchNotificationService>()
+                                                    .AddAsync(new TwitchNotificationInput
+                                                              {
+                                                                  Channel = "name",
+                                                                  DiscordChannelId = $"{discordChannelId}",
+                                                                  Mention = TwitchNotificationInput.MentionNobody,
+                                                                  Text = text
+                                                              },
+                                                              TestContext.Current.CancellationToken));
+        }
+    }
+
+    /// <summary>
+    /// Deletes the only notification like the page
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public async Task DeleteNotificationAsync()
+    {
+        var id = await UseDatabaseAsync(context => context.TwitchNotifications.Select(notification => notification.Id).SingleAsync(TestContext.Current.CancellationToken));
+
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<TwitchNotificationService>()
+                                       .DeleteAsync(id, TestContext.Current.CancellationToken);
+        }
+    }
+
+    /// <summary>
     /// Pauses or resumes the notification of <see cref="Channel"/> without announcing it to the application
     /// </summary>
     /// <param name="isPaused">Value indicating whether the notification is paused</param>

@@ -416,7 +416,7 @@ public sealed class TwitchAnnouncer
 
         await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
         {
-            // Deleting a notification locks its records after it, so the order prevents a deadlock.
+            // Adding a deleted notification again and removing it lock its records after it, so the order prevents a deadlock.
             hasChanged = await TwitchLastError.StoreAsync(_context.TwitchNotifications.Where(notification => notification.Id == stream.NotificationId && streams.Any()), result.Error, cancellationToken);
 
             if (result.Status == ServerMessageStatus.Sent)

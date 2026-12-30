@@ -53,7 +53,8 @@ public sealed class TwitchStream
     public bool IsLive { get; set; }
 
     /// <summary>
-    /// End, or <see langword="null"/> while the stream is live and when the end was missed
+    /// End, or <see langword="null"/> while the stream is live, when the end was missed and when the notification was deleted during
+    /// the stream
     /// </summary>
     public DateTimeOffset? EndedAt { get; set; }
 
@@ -66,6 +67,9 @@ public sealed class TwitchStream
     /// Time until which the announcement can be sent, or <see langword="null"/> when an event told about the latest start, because
     /// the stream is then announced as long as it is live
     /// </summary>
+    /// <remarks>
+    /// An event before the deletion of the notification does not count anymore when the channel is added again.
+    /// </remarks>
     public DateTimeOffset? AnnouncementDeadline { get; set; }
 
     /// <summary>

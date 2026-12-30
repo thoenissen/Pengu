@@ -57,9 +57,18 @@ public sealed class TwitchNotification
     /// when there was no failure
     /// </summary>
     /// <remarks>
-    /// Only sending a message clears it, not a successful change of one.
+    /// Only sending a message and adding the channel again after it was deleted clear it, not a successful change of a message.
     /// </remarks>
     public string? LastError { get; set; }
+
+    /// <summary>
+    /// Time of the deletion, or <see langword="null"/> while the notification exists
+    /// </summary>
+    /// <remarks>
+    /// A deleted notification is kept for a while, because its live messages have to be closed and a stream must not be announced
+    /// again when the channel is added again. Queries only find it with <c>IgnoreQueryFilters</c>.
+    /// </remarks>
+    public DateTimeOffset? DeletedAt { get; set; }
 
     #endregion // Properties
 }

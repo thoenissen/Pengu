@@ -80,12 +80,15 @@ public sealed class TwitchMessageUpdater
     #region Methods
 
     /// <summary>
-    /// Edits all messages that are not up to date. Must not run more than once at the same time.
+    /// Edits all messages that are not up to date, which includes closing the live messages of deleted notifications. Must not run
+    /// more than once at the same time.
     /// </summary>
     /// <param name="stoppingToken">Cancelled when the application stops</param>
     /// <returns>First reason why an edit has to be repeated soon, or <see langword="null"/> when none has to</returns>
     public async Task<string?> UpdateAsync(CancellationToken stoppingToken)
     {
+        await EndDeletedStreamsAsync(stoppingToken);
+
         var streams = await GetDueStreams().AsNoTracking()
                                            .OrderBy(stream => stream.LiveSince)
                                            .ToListAsync(stoppingToken);
@@ -134,6 +137,21 @@ public sealed class TwitchMessageUpdater
     }
 
     /// <summary>
+    /// Ends the live records of deleted notifications, so that their messages are closed. The end is not known, so it stays empty.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    /// <remarks>
+    /// Only this step does it. The steps before it can have read the notification before the deletion and would make the record
+    /// live again.
+    /// </remarks>
+    private async Task EndDeletedStreamsAsync(CancellationToken cancellationToken)
+    {
+        await _context.TwitchStreams.Where(stream => stream.IsLive && _context.TwitchNotifications.Any(notification => notification.Id == stream.NotificationId) == false)
+                                    .ExecuteUpdateAsync(setters => setters.SetProperty(stream => stream.IsLive, false), cancellationToken);
+    }
+
+    /// <summary>
     /// Selects the records whose messages are refreshed regularly. A record that no refresh may edit must not count for the time
     /// until the next refresh, because it would stay due forever.
     /// </summary>
@@ -165,14 +183,15 @@ public sealed class TwitchMessageUpdater
     }
 
     /// <summary>
-    /// Reads the current content of a notification
+    /// Reads the current content of a notification, also of a deleted one, because closing its message needs it
     /// </summary>
     /// <param name="id">ID of the notification</param>
     /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Notification, or <see langword="null"/> when it does not exist anymore</returns>
+    /// <returns>Notification, or <see langword="null"/> when it was removed</returns>
     private Task<TwitchNotification?> FindNotificationAsync(int id, CancellationToken cancellationToken)
     {
-        return _context.TwitchNotifications.AsNoTracking()
+        return _context.TwitchNotifications.IgnoreQueryFilters()
+                                           .AsNoTracking()
                                            .SingleOrDefaultAsync(notification => notification.Id == id, cancellationToken);
     }
 
@@ -205,10 +224,11 @@ public sealed class TwitchMessageUpdater
 
         await UpdateImagesAsync(stream, notification.Login, stoppingToken);
 
-        // The requests to Twitch took time, so the notification can have changed.
+        // The requests to Twitch took time, so the notification can have changed. The deletion requests the next pass, which closes
+        // the message.
         notification = await FindNotificationAsync(stream.NotificationId, stoppingToken);
 
-        if (notification == null || (notification.IsPaused && stream.IsLive))
+        if (notification == null || (stream.IsLive && (notification.IsPaused || notification.DeletedAt != null)))
         {
             return null;
         }
@@ -298,7 +318,7 @@ public sealed class TwitchMessageUpdater
             // A success does not clear the error, because the refresh of a message would otherwise hide the error of a later test message.
             if (result.Status == ServerMessageStatus.Rejected)
             {
-                // Deleting a notification locks its records after it, so the order prevents a deadlock.
+                // Adding a deleted notification again and removing it lock its records after it, so the order prevents a deadlock.
                 await TwitchLastError.StoreAsync(_context.TwitchNotifications.Where(notification => notification.Id == stream.NotificationId && streams.Any()), result.Error, CancellationToken.None);
             }
 

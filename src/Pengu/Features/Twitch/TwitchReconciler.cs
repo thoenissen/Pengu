@@ -127,6 +127,7 @@ public sealed class TwitchReconciler
     public async Task<TwitchReconciliationResult> RunAsync(CancellationToken cancellationToken)
     {
         await RunStepAsync("Deleting old events", () => DeleteEventsAsync(cancellationToken), cancellationToken);
+        await RunStepAsync("Deleting old notifications", () => DeleteNotificationsAsync(cancellationToken), cancellationToken);
 
         if (await _settingsService.GetCredentialsAsync(cancellationToken) is not { } credentials)
         {
@@ -207,6 +208,24 @@ public sealed class TwitchReconciler
 
         await _context.TwitchEvents.Where(twitchEvent => twitchEvent.ProcessedAt != null && twitchEvent.ReceivedAt < limit)
                                    .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Removes the notifications that were deleted long enough ago, together with their records. One whose message still has to be
+    /// closed is kept.
+    /// </summary>
+    /// <param name="cancellationToken">Cancellation token</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task DeleteNotificationsAsync(CancellationToken cancellationToken)
+    {
+        var limit = _timeProvider.GetUtcNow() - _options.DeletionRetention;
+
+        await _context.TwitchNotifications.IgnoreQueryFilters()
+                                          .Where(notification => notification.DeletedAt < limit
+                                                                 && _context.TwitchStreams.Any(stream => stream.NotificationId == notification.Id
+                                                                                                         && stream.Announcement == TwitchAnnouncementState.Sent
+                                                                                                         && stream.IsMessageLive) == false)
+                                          .ExecuteDeleteAsync(cancellationToken);
     }
 
     /// <summary>
@@ -509,8 +528,8 @@ public sealed class TwitchReconciler
     }
 
     /// <summary>
-    /// Stores the names of the channels that were renamed at Twitch, including the ones of paused notifications. A channel that
-    /// Twitch does not return keeps its names.
+    /// Stores the names of the channels that were renamed at Twitch, including the ones of paused notifications but not of deleted
+    /// ones. A channel that Twitch does not return keeps its names.
     /// </summary>
     /// <param name="credentials">Credentials</param>
     /// <param name="cancellationToken">Cancellation token</param>

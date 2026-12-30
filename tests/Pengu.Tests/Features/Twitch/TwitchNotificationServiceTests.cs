@@ -56,12 +56,25 @@ public sealed class TwitchNotificationServiceTests : IAsyncLifetime
     #region Methods
 
     /// <summary>
-    /// When a form is sent twice, one notification is stored and the other call reports the channel as configured
+    /// When a form is sent twice, one notification is stored and the other call reports the channel as configured, also when the
+    /// channel was deleted before
     /// </summary>
+    /// <param name="isDeleted">Value indicating whether the channel was added and deleted before</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    [Fact]
-    public async Task SimultaneousAddsStoreOneNotification()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SimultaneousAddsStoreOneNotification(bool isDeleted)
     {
+        if (isDeleted)
+        {
+            await AddAsync("name");
+            await DeleteAsync(Assert.Single(await GetNotificationsAsync()).Id);
+        }
+
+        // Only one call inserts a notification when the other one restores the deleted one.
+        var meetingPoint = isDeleted ? "UPDATE \"TwitchNotifications\"" : "INSERT INTO \"TwitchNotifications\"";
+
         using (var barrier = new Barrier(2))
         {
             var meetings = 0;
@@ -69,7 +82,7 @@ public sealed class TwitchNotificationServiceTests : IAsyncLifetime
             // Both calls have compared the channel with the stored ones before the first one is saved.
             _commands.Selector = command =>
                                  {
-                                     if (command.Contains("INSERT INTO \"TwitchNotifications\"", StringComparison.Ordinal)
+                                     if (command.Contains(meetingPoint, StringComparison.Ordinal)
                                          && barrier.SignalAndWait(TimeSpan.FromSeconds(20)))
                                      {
                                          Interlocked.Increment(ref meetings);
@@ -178,11 +191,12 @@ public sealed class TwitchNotificationServiceTests : IAsyncLifetime
     }
 
     /// <summary>
-    /// The recorded streams are deleted together with their notification
+    /// A deleted notification is not found anymore, but the recorded streams are kept to close their messages and to recognize a
+    /// stream that was announced
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
-    public async Task DeletingRemovesRecordedStreams()
+    public async Task DeletingHidesNotification()
     {
         await AddAsync("name");
         await AddAsync("other");
@@ -203,7 +217,69 @@ public sealed class TwitchNotificationServiceTests : IAsyncLifetime
                                });
         await DeleteAsync(ids[0]);
 
-        Assert.Equal([ids[1]], await UseDatabaseAsync(context => context.TwitchStreams.Select(stream => stream.NotificationId).ToListAsync(TestContext.Current.CancellationToken)));
+        Assert.Equal([ids[1]], (await UseServiceAsync(service => service.GetAllAsync(TestContext.Current.CancellationToken))).Select(notification => notification.Id));
+        Assert.Null(await UseServiceAsync(service => service.FindAsync(ids[0], TestContext.Current.CancellationToken)));
+        Assert.NotNull(await UseServiceAsync(service => service.FindAsync(ids[1], TestContext.Current.CancellationToken)));
+        Assert.Equal(ids,
+                     await UseDatabaseAsync(context => context.TwitchStreams.Select(stream => stream.NotificationId)
+                                                                            .Order()
+                                                                            .ToListAsync(TestContext.Current.CancellationToken)));
+    }
+
+    /// <summary>
+    /// A channel that is added again after it was deleted has only the new values, and an event that was given up before does not count
+    /// anymore
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task ReaddingReplacesValues()
+    {
+        await AddAsync("name");
+
+        var id = Assert.Single(await GetNotificationsAsync()).Id;
+
+        await UseDatabaseAsync(context => context.TwitchNotifications.ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.IsPaused, true)
+                                                                                                           .SetProperty(notification => notification.LastError, "Failure"),
+                                                                                         TestContext.Current.CancellationToken));
+        await UseDatabaseAsync(context =>
+                               {
+                                   context.TwitchEvents.Add(new TwitchEvent
+                                                            {
+                                                                MessageId = "1",
+                                                                Type = "stream.online",
+                                                                Content = "{}",
+                                                                ReceivedAt = DateTimeOffset.UtcNow,
+                                                                ProcessedAt = DateTimeOffset.UtcNow,
+                                                                GivenUpNotificationId = id
+                                                            });
+
+                                   return context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                               });
+        await DeleteAsync(id);
+
+        _twitch.AddUser("1000", "renamed", "Renamed");
+
+        var input = CreateInput("renamed");
+
+        input.DiscordChannelId = $"{DiscordStubServer.NewsId}";
+        input.Mention = TwitchNotificationInput.MentionEveryone;
+        input.Text = "Changed";
+
+        Assert.Equal(TwitchNotificationErrors.None, await UseServiceAsync(service => service.AddAsync(input, TestContext.Current.CancellationToken)));
+
+        var notification = Assert.Single(await GetNotificationsAsync());
+
+        Assert.Equal("1000", notification.TwitchUserId);
+        Assert.Equal("renamed", notification.Login);
+        Assert.Equal("Renamed", notification.DisplayName);
+        Assert.Equal(DiscordStubServer.NewsId, notification.DiscordChannelId);
+        Assert.Equal(TwitchMention.Everyone, notification.Mention);
+        Assert.Null(notification.MentionRoleId);
+        Assert.Equal("Changed", notification.Text);
+        Assert.False(notification.IsPaused);
+        Assert.Null(notification.LastError);
+        Assert.Null(notification.DeletedAt);
+        Assert.Null((await UseDatabaseAsync(context => context.TwitchEvents.AsNoTracking().SingleAsync(TestContext.Current.CancellationToken))).GivenUpNotificationId);
     }
 
     /// <summary>

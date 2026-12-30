@@ -54,9 +54,14 @@ public sealed class PenguDbContext : DbContext, IDataProtectionKeyContext
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<TwitchNotification>()
-                    .HasIndex(notification => notification.TwitchUserId)
-                    .IsUnique();
+        modelBuilder.Entity<TwitchNotification>(entity =>
+                                                {
+                                                    entity.HasIndex(notification => notification.TwitchUserId)
+                                                          .IsUnique();
+
+                                                    // Deleted notifications are only kept to close their messages, so nothing else may find them.
+                                                    entity.HasQueryFilter(notification => notification.DeletedAt == null);
+                                                });
 
         modelBuilder.Entity<TwitchStream>(entity =>
                                           {
