@@ -33,7 +33,7 @@ public sealed class TwitchStubSession
     /// Initializes a new instance of the <see cref="TwitchStubSession"/> class
     /// </summary>
     /// <param name="socket">WebSocket</param>
-    /// <param name="abort">Ends the connection without closing it</param>
+    /// <param name="abort">Ends the connection without closing it; can be called at any time, also while the connection ends on its own</param>
     public TwitchStubSession(WebSocket socket, Action abort)
     {
         _socket = socket;
@@ -68,6 +68,11 @@ public sealed class TwitchStubSession
     /// Status with which the client closed the connection
     /// </summary>
     public WebSocketCloseStatus? CloseStatus { get; set; }
+
+    /// <summary>
+    /// Exception with which the connection was lost, or <see langword="null"/> when it is open or was closed
+    /// </summary>
+    public Exception? LossReason { get; private set; }
 
     #endregion // Properties
 
@@ -118,14 +123,7 @@ public sealed class TwitchStubSession
     /// </summary>
     public void Drop()
     {
-        try
-        {
-            _abort();
-        }
-        catch (ObjectDisposedException)
-        {
-            // The connection has just ended on its own.
-        }
+        _abort();
     }
 
     /// <summary>
@@ -160,7 +158,18 @@ public sealed class TwitchStubSession
         catch (Exception exception) when (exception is WebSocketException or OperationCanceledException or IOException)
         {
             // The connection was lost.
+            LossReason = exception;
         }
+    }
+
+    /// <summary>
+    /// Describes the current state for the output of a failed test
+    /// </summary>
+    /// <returns>Description</returns>
+    public string Describe()
+    {
+        return $"Session {Id}: socket {_socket.State}, ended {HasEnded}, assigned {IsAssigned}, message received {HasReceivedMessage}, "
+               + $"close status {CloseStatus?.ToString() ?? "none"}, loss {LossReason?.ToString() ?? "none"}";
     }
 
     #endregion // Methods

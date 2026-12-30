@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -336,6 +337,20 @@ public sealed class TwitchServerStub : IAsyncDisposable
         await stub._application.StartAsync(TestContext.Current.CancellationToken);
 
         return stub;
+    }
+
+    /// <summary>
+    /// Writes an exception and the current state of the server to the output of the test
+    /// </summary>
+    /// <param name="occasion">What failed</param>
+    /// <param name="exception">Exception</param>
+    public void Report(string occasion, Exception exception)
+    {
+        TestContext.Current.TestOutputHelper?.WriteLine($"""
+                                                         {occasion} failed: {exception}
+                                                         State of the Twitch stub after the failure:
+                                                         {Describe()}
+                                                         """);
     }
 
     /// <summary>
@@ -1056,6 +1071,19 @@ public sealed class TwitchServerStub : IAsyncDisposable
     }
 
     /// <summary>
+    /// Describes the received requests and the sessions for the output of a failed test
+    /// </summary>
+    /// <returns>Description</returns>
+    private string Describe()
+    {
+        return string.Join(Environment.NewLine,
+                           [
+                               $"Requests: {string.Join(", ", Requests)}",
+                               .. Sessions.Select(session => session.Describe())
+                           ]);
+    }
+
+    /// <summary>
     /// Runs a WebSocket session until it ends
     /// </summary>
     /// <param name="context">Context of the request</param>
@@ -1075,7 +1103,9 @@ public sealed class TwitchServerStub : IAsyncDisposable
                                                                               KeepAliveTimeout = PingTimeout ?? Timeout.InfiniteTimeSpan
                                                                           }))
         {
-            var session = new TwitchStubSession(socket, context.Abort);
+            // The context must not be used once the request ends, which can happen at the same time as the abort. The feature stays usable.
+            var lifetime = context.Features.GetRequiredFeature<IHttpRequestLifetimeFeature>();
+            var session = new TwitchStubSession(socket, lifetime.Abort);
 
             OnWelcome?.Invoke();
 
@@ -1163,12 +1193,27 @@ public sealed class TwitchServerStub : IAsyncDisposable
     /// <inheritdoc/>
     public async ValueTask DisposeAsync()
     {
-        foreach (var session in Sessions.Where(session => session.HasEnded == false))
-        {
-            session.Drop();
-        }
+        var state = Describe();
 
-        await _application.DisposeAsync();
+        try
+        {
+            foreach (var session in Sessions.Where(session => session.HasEnded == false))
+            {
+                session.Drop();
+            }
+
+            await _application.DisposeAsync();
+        }
+        catch (Exception exception)
+        {
+            Report("Disposing the Twitch stub", exception);
+            TestContext.Current.TestOutputHelper?.WriteLine($"""
+                                                             State of the Twitch stub before it was disposed:
+                                                             {state}
+                                                             """);
+
+            throw;
+        }
     }
 
     #endregion // IAsyncDisposable
