@@ -21,6 +21,8 @@ The maintainer was also told, and did not object to: the message of a live strea
 
 | Decision | Reason | Source |
 |---|---|---|
+| Route both blocking findings and all notes of the plan review into revision 1 | The findings are internal and resolvable within the maintainer's answers; the notes are cheap to settle in the same revision | `03-plan-reviewer.md` |
+| The last error stays after a later successful change of a message; the concept states it, and the pull request mentions it | It follows the existing rule that only a new announcement or a test message clears the error | `03-plan-reviewer.md`, note 4 |
 
 ## Follow-up candidates
 
@@ -28,4 +30,4 @@ The maintainer was also told, and did not object to: the message of a live strea
 
 ## Next step
 
-Planner folds the answers into `02-planner.md`, then a fresh plan reviewer writes `03-plan-reviewer.md`.
+A fresh planner writes revision 1 to `04-planner.md`, then a fresh plan reviewer writes `05-plan-reviewer.md`.
