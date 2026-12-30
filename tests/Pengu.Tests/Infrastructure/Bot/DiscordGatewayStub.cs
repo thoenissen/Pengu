@@ -17,6 +17,12 @@ public sealed class DiscordGatewayStub : IWebSocketClient
     /// </summary>
     public DiscordStubServer? Server { get; set; }
 
+    /// <summary>
+    /// Value indicating whether the server is only announced as unavailable, so that the client does not receive its content; has
+    /// to be set before the client connects
+    /// </summary>
+    public bool HoldsServerBack { get; set; }
+
     #endregion // Properties
 
     #region Methods
@@ -49,6 +55,29 @@ public sealed class DiscordGatewayStub : IWebSocketClient
     {
         return SendEventAsync("CHANNEL_DELETE",
                               $$"""{"id":"{{channelId}}","guild_id":"{{DiscordRestClientStub.ServerId}}","type":0,"name":"deleted","position":0,"permission_overwrites":[]}""");
+    }
+
+    /// <summary>
+    /// Removes the bot from the server, or makes the server unavailable
+    /// </summary>
+    /// <param name="isOutage">Value indicating whether the server is only unavailable</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task RemoveServerAsync(bool isOutage)
+    {
+        return SendEventAsync("GUILD_DELETE",
+                              isOutage
+                                  ? $$"""{"id":"{{DiscordRestClientStub.ServerId}}","unavailable":true}"""
+                                  : $$"""{"id":"{{DiscordRestClientStub.ServerId}}"}""");
+    }
+
+    /// <summary>
+    /// Adds the bot to the server again
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task AddServerAsync()
+    {
+        // With this value the client only updates a server that it knows already.
+        return SendEventAsync("GUILD_CREATE", Server!.CreateContent().Replace("\"unavailable\":false,", string.Empty, StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -85,7 +114,7 @@ public sealed class DiscordGatewayStub : IWebSocketClient
         await SendEventAsync("READY",
                              $$"""{"v":10,"user":{{DiscordRestClientStub.CreateUser(DiscordRestClientStub.ApplicationId)}},"session_id":"session","resume_gateway_url":"wss://gateway.example.com","guilds":[{{servers}}],"private_channels":[],"relationships":[],"application":{"id":"{{DiscordRestClientStub.ApplicationId}}","flags":0} }""");
 
-        if (Server != null)
+        if (Server != null && HoldsServerBack == false)
         {
             await SendEventAsync("GUILD_CREATE", Server.CreateContent());
         }

@@ -266,6 +266,15 @@ public sealed class PenguApplicationFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>
+    /// Waits until the running bot can send messages, which can be a moment after it has received the server
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task WaitForSenderAsync()
+    {
+        return TwitchApplication.WaitAsync(() => Services.GetRequiredService<ServerMessageSender>().CheckChannel(DiscordStubServer.GeneralId) == null, "bot that can send messages");
+    }
+
+    /// <summary>
     /// Signs a user in
     /// </summary>
     /// <param name="userId">ID of the user</param>
