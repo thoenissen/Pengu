@@ -125,6 +125,7 @@ The message uses Components V2:
 - Titles and names are shown as plain text; characters that format a text in Discord have no effect in them.
 - A game, box art or preview image that is missing is left out. Twitch usually has no preview image in the first minutes of a stream.
 - The preview image gets a changing query parameter, because Discord caches images by address.
+- After the end, `Stream ended after 3 h 25 min` replaces the line `Live since <timestamp>`, or only `Stream ended` when the end was missed. The preview image is removed, everything else stays. The duration counts from the first start, including interruptions of at most ten minutes.
 
 ### 6.4 Life cycle
 
@@ -142,7 +143,13 @@ The message uses Components V2:
 - An event that is processed while the notification is paused has no effect. When its stream is still live after resuming, the rule for discovered streams applies.
 - When it is unknown whether Discord created the message, it is not sent again, and the error is shown at the notification.
 - Only a failure that passes by itself, such as a missing connection to Discord or a rate limit, is repeated. When Discord rejects the announcement, for example because of a missing permission or a missing Discord channel, or when the bot is not a member of the server anymore, it is not sent again, also not after the cause was corrected. The next announcement is that of the next stream; a restart within ten minutes belongs to the same stream.
-- When a message was deleted in Discord, it is not sent again.
+- When a message was deleted in Discord, it is neither edited nor sent again.
+- When Discord rejects a change of the message, the error is shown at the notification and the change is not repeated by itself; the next change or refresh brings the message up to date. A rejected closing is not repeated. A failure that passes by itself and an unknown outcome are repeated, because an edit cannot create a second message.
+- The error stays when a later change of a message succeeds; only the next announcement or a test message clears it.
+- A changed text or mention applies to the running message with its next edit and notifies nobody.
+- While a notification is paused, the message of a live stream stays unchanged until it is resumed. An end that was recorded before is still shown.
+- A message stays in its Discord channel when the notification gets another one.
+- While the stream is live, a message keeps its last preview image when there is no new one.
 - When a message cannot be sent, for example because of missing permissions, the web interface shows the error at the notification.
 
 ### 6.5 Test message
@@ -170,7 +177,7 @@ Discord channels and roles are chosen from lists that the bot provides, never by
 |---|---|
 | Setting | Key and value; secrets encrypted; also holds the ID of the Twitch conduit, which is not editable |
 | Twitch notification | Twitch user ID, login and display name, Discord channel, mention, text, paused, last error |
-| Stream | Notification, Twitch stream ID, title, game, start, start after the last restart, whether it is live, last time it was known to be live, end (empty while it is live and when it was missed), state of the announcement and its deadline (empty when the start came from an event), Discord channel and message ID |
+| Stream | Notification, Twitch stream ID, title, game, start, start after the last restart, whether it is live, last time it was known to be live, end (empty while it is live and when it was missed), state of the announcement and its deadline (empty when the start came from an event), Discord channel and message ID, what the message shows (title, game, images, whether it is live, end) and when it was updated last |
 | Twitch event | Message ID, type, content, received and processed time, notification for which it was given up (empty for every other event); deleted after one day |
 
 Twitch channels are identified by their user ID, because the login name can change. Times are stored in UTC.

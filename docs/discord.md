@@ -54,5 +54,5 @@ After the start, `/ping` answers on the server. The owner and members with the *
 | Feature | Gateway intents | Bot permissions |
 |---|---|---|
 | General (`/ping`) | `Guilds` | none |
-| Twitch notifications (selection of channels and roles in the web interface, announcements, test messages) | `Guilds` | *View Channels*, *Send Messages*; *Mention Everyone* for `@everyone` and for roles that not everybody can mention |
+| Twitch notifications (selection of channels and roles in the web interface, announcements and their updates, test messages) | `Guilds` | *View Channels*, *Send Messages*; *Mention Everyone* for `@everyone` and for roles that not everybody can mention |
 | Sign-in to the web interface (OAuth2 scope `identify`) | none | none |
