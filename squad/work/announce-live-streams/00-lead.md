@@ -22,6 +22,7 @@ Questions as numbered in `01-planner.md`:
 | Decision | Reason | Source |
 |---|---|---|
 | Finding 10: remove the exception instead of documenting it; a start that arrived as an event stays announceable while the stream is live, also when the event was given up | Follows maintainer answer 1 | `05-plan-reviewer.md` |
+| The one-day retention of given-up events stays; the remaining case (stream live for more than a day while Twitch or the application was unavailable that long) is stated in concept 6.4 and in the pull request's review notes | Extremely rare; no reason to change the retention | `06-planner.md` |
 
 ## Follow-up candidates
 
@@ -29,4 +30,4 @@ None yet.
 
 ## Next step
 
-Plan revision 2 of 2: a fresh planner writes `06-planner.md`; then a fresh plan reviewer writes `07-plan-reviewer.md`.
+A fresh plan reviewer writes `07-plan-reviewer.md` on `06-planner.md`. No plan revision is left: on `revise`, ask the maintainer.
