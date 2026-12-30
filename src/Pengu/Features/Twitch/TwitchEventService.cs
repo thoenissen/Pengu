@@ -9,11 +9,12 @@ using Pengu.Infrastructure.Database;
 namespace Pengu.Features.Twitch;
 
 /// <summary>
-/// Processes the stored events, runs the reconciliation and announces the streams
+/// Processes the stored events, runs the reconciliation, announces the streams and updates their messages
 /// </summary>
 /// <remarks>
-/// All of it runs in one loop, so a stream is never changed at the same time. Announcing is the last step, because the
-/// reconciliation closes the records of streams that ended during a downtime.
+/// All of it runs in one loop, so a stream is never changed at the same time. Announcing follows the reconciliation, because
+/// it closes the records of streams that ended during a downtime. Updating is the last step, so a start is announced before other
+/// messages are maintained.
 /// </remarks>
 public sealed class TwitchEventService : BackgroundService
 {
@@ -81,6 +82,11 @@ public sealed class TwitchEventService : BackgroundService
     private int _announcementFailures;
 
     /// <summary>
+    /// Passes in a row after which an edit of a message has to be repeated
+    /// </summary>
+    private int _updateFailures;
+
+    /// <summary>
     /// Value indicating whether the reconciliation has to be repeated after it was completed
     /// </summary>
     private bool _isFollowUpRequired;
@@ -100,6 +106,12 @@ public sealed class TwitchEventService : BackgroundService
     /// when none waits. It only wakes the loop; every pass announces what is due.
     /// </summary>
     private long? _nextAnnouncementAttempt;
+
+    /// <summary>
+    /// Time at which a message has to be refreshed or an edit has to be repeated in milliseconds since the start of the system, or
+    /// <see langword="null"/> when there is neither. It only wakes the loop; every pass updates what is due.
+    /// </summary>
+    private long? _nextUpdate;
 
     #endregion // Fields
 
@@ -465,6 +477,54 @@ public sealed class TwitchEventService : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Updates the messages that are due and schedules the next refresh, or the next attempt when an edit has to be repeated
+    /// </summary>
+    /// <param name="stoppingToken">Cancelled when the application stops</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    private async Task UpdateMessagesAsync(CancellationToken stoppingToken)
+    {
+        string? retryReason;
+        TimeSpan? timeUntilRefresh = null;
+
+        try
+        {
+            await using (var scope = _scopeFactory.CreateAsyncScope())
+            {
+                var updater = scope.ServiceProvider.GetRequiredService<TwitchMessageUpdater>();
+
+                retryReason = await updater.UpdateAsync(stoppingToken);
+
+                // A message whose edit failed stays due, so the time until its refresh would wake the loop without a pause.
+                if (retryReason == null)
+                {
+                    timeUntilRefresh = await updater.GetTimeUntilRefreshAsync(stoppingToken);
+                }
+            }
+        }
+        catch (Exception exception) when (stoppingToken.IsCancellationRequested == false)
+        {
+            retryReason = exception.Message;
+        }
+
+        if (retryReason == null)
+        {
+            _updateFailures = 0;
+            _nextUpdate = timeUntilRefresh is { } time ? GetTimeAfter(time) : null;
+
+            return;
+        }
+
+        // A long outage fails with every attempt, but the notification does not show it, because nothing would clear the error.
+        if (_updateFailures == 0)
+        {
+            _logger.LogWarning("The messages of the streams are not up to date yet: {Reason}", retryReason);
+        }
+
+        _updateFailures++;
+        _nextUpdate = GetTimeAfter(TwitchFailures.GetDelay(_options.MinimumRetryDelay, _options.MaximumRetryDelay, _updateFailures));
+    }
+
     #endregion // Methods
 
     #region BackgroundService
@@ -477,8 +537,10 @@ public sealed class TwitchEventService : BackgroundService
             await ProcessEventsAsync(stoppingToken);
             await ReconcileAsync(stoppingToken);
             await AnnounceAsync(stoppingToken);
+            await UpdateMessagesAsync(stoppingToken);
 
-            var next = Math.Min(GetNextReconciliation(), Math.Min(_nextEventAttempt ?? long.MaxValue, _nextAnnouncementAttempt ?? long.MaxValue));
+            long[] times = [GetNextReconciliation(), _nextEventAttempt ?? long.MaxValue, _nextAnnouncementAttempt ?? long.MaxValue, _nextUpdate ?? long.MaxValue];
+            var next = times.Min();
 
             await _signals.WaitForProcessingAsync(TimeSpan.FromMilliseconds(Math.Max(0, next - Environment.TickCount64)), stoppingToken);
         }

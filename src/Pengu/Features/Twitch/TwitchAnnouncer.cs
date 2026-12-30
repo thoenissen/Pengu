@@ -185,20 +185,7 @@ public sealed class TwitchAnnouncer
             _logger.LogWarning("The test message for the channel {Channel} could not be sent: {Reason}", notification.Login, result.Error);
         }
 
-        await StoreErrorAsync(_context.TwitchNotifications.Where(entry => entry.Id == notificationId), result.Error, CancellationToken.None);
-    }
-
-    /// <summary>
-    /// Stores the reason why the last message could not be sent when it has changed
-    /// </summary>
-    /// <param name="notifications">Notification</param>
-    /// <param name="error">Reason, or <see langword="null"/> when the message was sent</param>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns><see langword="true"/> when the reason has changed</returns>
-    private static async Task<bool> StoreErrorAsync(IQueryable<TwitchNotification> notifications, string? error, CancellationToken cancellationToken)
-    {
-        return await notifications.Where(notification => notification.LastError != error)
-                                  .ExecuteUpdateAsync(setters => setters.SetProperty(notification => notification.LastError, error), cancellationToken) > 0;
+        await TwitchLastError.StoreAsync(_context.TwitchNotifications.Where(entry => entry.Id == notificationId), result.Error, CancellationToken.None);
     }
 
     /// <summary>
@@ -300,8 +287,9 @@ public sealed class TwitchAnnouncer
             return TwitchFailures.IsTemporary(exception);
         }
 
-        var boxArtAddress = await _imageService.FindBoxArtAsync(stream.Game, stoppingToken);
-        var previewAddress = await _imageService.FindPreviewAsync(notification.Login, stoppingToken);
+        // The record is not tracked. The addresses are stored together with the result.
+        stream.MessageBoxArtAddress = await _imageService.FindBoxArtAsync(stream.Game, stoppingToken);
+        stream.MessagePreviewAddress = await _imageService.FindPreviewAsync(notification.Login, stoppingToken);
 
         // The requests to Twitch took time as well. Otherwise someone could be mentioned whom an administrator has just removed.
         notification = await FindNotificationAsync(stream.NotificationId, stoppingToken);
@@ -321,8 +309,8 @@ public sealed class TwitchAnnouncer
                                                      Title = stream.Title,
                                                      Game = stream.Game,
                                                      StartedAt = stream.StartedAt,
-                                                     BoxArtAddress = boxArtAddress,
-                                                     PreviewAddress = previewAddress
+                                                     BoxArtAddress = stream.MessageBoxArtAddress,
+                                                     PreviewAddress = stream.MessagePreviewAddress
                                                  });
 
         stoppingToken.ThrowIfCancellationRequested();
@@ -414,10 +402,11 @@ public sealed class TwitchAnnouncer
     }
 
     /// <summary>
-    /// Stores the result of an announcement at the record and at the notification
+    /// Stores the result of an announcement at the record, for a message that was sent together with what it shows, and at the
+    /// notification
     /// </summary>
     /// <param name="streams">Selects the record when the result still applies to it</param>
-    /// <param name="stream">Record</param>
+    /// <param name="stream">Record from which the message was built</param>
     /// <param name="result">Result</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -428,13 +417,14 @@ public sealed class TwitchAnnouncer
         await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
         {
             // Deleting a notification locks its records after it, so the order prevents a deadlock.
-            hasChanged = await StoreErrorAsync(_context.TwitchNotifications.Where(notification => notification.Id == stream.NotificationId && streams.Any()), result.Error, cancellationToken);
+            hasChanged = await TwitchLastError.StoreAsync(_context.TwitchNotifications.Where(notification => notification.Id == stream.NotificationId && streams.Any()), result.Error, cancellationToken);
 
             if (result.Status == ServerMessageStatus.Sent)
             {
                 await streams.ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Announcement, TwitchAnnouncementState.Sent)
                                                                    .SetProperty(entry => entry.DiscordChannelId, result.ChannelId)
-                                                                   .SetProperty(entry => entry.DiscordMessageId, result.MessageId),
+                                                                   .SetProperty(entry => entry.DiscordMessageId, result.MessageId)
+                                                                   .SetMessageContent(stream, _timeProvider.GetUtcNow()),
                                                  cancellationToken);
             }
             else

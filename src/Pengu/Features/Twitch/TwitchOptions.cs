@@ -124,7 +124,12 @@ public sealed class TwitchOptions
     public TimeSpan AnnouncementLimit { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>
-    /// Longest duration of the request that sends a message to Discord
+    /// Time after which the message of a live stream is refreshed, which updates its preview image
+    /// </summary>
+    public TimeSpan PreviewInterval { get; set; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// Longest duration of a request that sends a message to Discord or edits one
     /// </summary>
     public TimeSpan MessageTimeout { get; set; } = TimeSpan.FromSeconds(10);
 

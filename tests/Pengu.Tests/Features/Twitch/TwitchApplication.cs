@@ -96,6 +96,11 @@ public sealed class TwitchApplication : IAsyncDisposable
     public Action<TwitchOptions>? Configure { get; set; }
 
     /// <summary>
+    /// Changes the REST API of Discord before the application uses it; applies to the next start
+    /// </summary>
+    public Action<DiscordRestClientStub>? ConfigureDiscord { get; set; }
+
+    /// <summary>
     /// Server of the bot, or <see langword="null"/> when the bot does not run; applies to the next start
     /// </summary>
     public DiscordStubServer? Server { get; set; }
@@ -114,6 +119,11 @@ public sealed class TwitchApplication : IAsyncDisposable
     /// Requests that created a message, including the ones before a restart
     /// </summary>
     public IReadOnlyList<DiscordRequest> Messages => [.. _discords.SelectMany(discord => discord.Messages)];
+
+    /// <summary>
+    /// Requests that changed a message, including the ones before a restart
+    /// </summary>
+    public IReadOnlyList<DiscordRequest> Edits => [.. _discords.SelectMany(discord => discord.Edits)];
 
     /// <summary>
     /// State of the connection
@@ -142,6 +152,37 @@ public sealed class TwitchApplication : IAsyncDisposable
         clock.Advance(TimeSpan.FromTicks(TimeSpan.TicksPerSecond - (clock.GetTimestamp() % TimeSpan.TicksPerSecond)));
 
         return new TwitchApplication(fixture.CreateConnectionString(), clock, await TwitchServerStub.StartAsync(clock));
+    }
+
+    /// <summary>
+    /// Starts an application with a bot and a notification for <see cref="Channel"/> and waits until events can be received and
+    /// messages can be sent
+    /// </summary>
+    /// <param name="fixture">Fixture that provides the database</param>
+    /// <param name="mention">Who is mentioned</param>
+    /// <param name="roleId">Mentioned role</param>
+    /// <param name="text">Text</param>
+    /// <param name="configure">Changes the times, or <see langword="null"/> for the default ones</param>
+    /// <returns>Application</returns>
+    public static async Task<TwitchApplication> StartWithBotAsync(PostgresFixture fixture,
+                                                                  TwitchMention mention = TwitchMention.None,
+                                                                  ulong? roleId = null,
+                                                                  string text = "{streamer} is live",
+                                                                  Action<TwitchOptions>? configure = null)
+    {
+        var application = await CreateAsync(fixture);
+
+        application.Server = new DiscordStubServer();
+        application.Configure = configure;
+        application.Start();
+
+        await application.AddNotificationAsync(Channel, mention: mention, roleId: roleId, text: text);
+        await application.SaveCredentialsAsync();
+        await application.WaitForSubscriptionsAsync(3);
+        await application.Factory.WaitForSenderAsync();
+        await application.SynchronizeAsync();
+
+        return application;
     }
 
     /// <summary>
@@ -202,6 +243,8 @@ public sealed class TwitchApplication : IAsyncDisposable
                    };
         _factory.Gateway.Server = Server;
         _discords.Add(_factory.Discord);
+
+        ConfigureDiscord?.Invoke(_factory.Discord);
 
         Assert.NotNull(_factory.Services);
     }
@@ -336,6 +379,23 @@ public sealed class TwitchApplication : IAsyncDisposable
         await SynchronizeAsync();
 
         Assert.Equal(count, Messages.Count);
+    }
+
+    /// <summary>
+    /// Waits until a number of changes was accepted and nothing is left to update, and asserts that no other one follows
+    /// </summary>
+    /// <param name="count">Number of changes, including the ones before a restart</param>
+    /// <returns>Content of the last change</returns>
+    public async Task<string> AssertEditsAsync(int count)
+    {
+        // Moving the clock does not wake the application.
+        await SynchronizeAsync();
+        await WaitAsync(() => Edits.Count >= count, $"{count} changes");
+        await SynchronizeAsync();
+
+        Assert.Equal(count, Edits.Count);
+
+        return Edits[^1].Content!;
     }
 
     /// <summary>
@@ -502,6 +562,18 @@ public sealed class TwitchApplication : IAsyncDisposable
         Twitch.StartStream(Channel, streamId);
 
         return PublishAsync("stream.online", TwitchMessages.CreateStart(Channel, streamId, Now));
+    }
+
+    /// <summary>
+    /// Ends the stream of <see cref="Channel"/> with its event and waits until the end is recorded
+    /// </summary>
+    /// <param name="streamId">ID of the stream</param>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    public Task EndStreamAsync(string streamId)
+    {
+        Twitch.EndStream(Channel);
+
+        return PublishAsync("stream.offline", TwitchMessages.CreateEnd(Channel, streamId));
     }
 
     /// <summary>

@@ -39,6 +39,7 @@ public static class TwitchServiceCollectionExtensions
         services.AddScoped<TwitchReconciler>();
         services.AddScoped<TwitchImageService>();
         services.AddScoped<TwitchAnnouncer>();
+        services.AddScoped<TwitchMessageUpdater>();
         services.AddHostedService<EventSubService>();
         services.AddHostedService<TwitchEventService>();
 
