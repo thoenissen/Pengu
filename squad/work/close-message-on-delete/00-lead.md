@@ -8,7 +8,12 @@ Verdict: running
 
 ## Maintainer answers
 
-None yet.
+Both open questions of `01-planner.md` were answered with the recommended option:
+
+1. What the message shows after its notification was deleted during a stream: A, `Stream ended` without a duration, with the proposed confirmation text on the page.
+2. What happens when the channel is added again while the same stream is live: A, the existing message becomes live again with the new text and mention, notifies nobody, and stays in its old Discord channel.
+
+The maintainer was also told, and did not object, that deleting and adding the channel again no longer triggers a new attempt after a rejected announcement, and that a message whose closing Discord rejects stays live and is only logged.
 
 ## Decisions
 
@@ -22,4 +27,4 @@ None yet.
 
 ## Next step
 
-Waiting for the maintainer to answer the two open questions of `01-planner.md`; then the plan reviewer runs (after a plan revision if an answer differs from the recommendation).
+Plan reviewer reviews `01-planner.md` and writes `02-plan-reviewer.md`. The answers match the plan, so no revision was needed.
