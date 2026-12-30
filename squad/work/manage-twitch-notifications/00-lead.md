@@ -18,8 +18,8 @@ None yet.
 
 ## Follow-up candidates
 
-None yet.
+- The stored Twitch login and display name are never refreshed after a rename at Twitch (`01-planner.md`): undecided
 
 ## Next step
 
-The planner writes `01-planner.md`.
+Waits for the maintainer's answers to the three open questions of `01-planner.md` (permissions checked, default text and length, confirmation of a deletion). Then the planner folds them into `02-planner.md`, and the plan reviewer runs.
