@@ -177,6 +177,7 @@ public sealed class TwitchNotificationService
                                TwitchUserId = user.Id,
                                Login = user.Login,
                                DisplayName = user.DisplayName,
+                               ProfileImageAddress = user.ProfileImageUrl,
                                DiscordChannelId = values.DiscordChannelId,
                                Mention = values.Mention,
                                MentionRoleId = values.MentionRoleId,
@@ -322,6 +323,7 @@ public sealed class TwitchNotificationService
                                                                                             .SetProperty(notification => notification.IsPaused, false)
                                                                                             .SetProperty(notification => notification.Login, values.Login)
                                                                                             .SetProperty(notification => notification.DisplayName, values.DisplayName)
+                                                                                            .SetProperty(notification => notification.ProfileImageAddress, values.ProfileImageAddress)
                                                                                             .SetProperty(notification => notification.DiscordChannelId, values.DiscordChannelId)
                                                                                             .SetProperty(notification => notification.Mention, values.Mention)
                                                                                             .SetProperty(notification => notification.MentionRoleId, values.MentionRoleId)

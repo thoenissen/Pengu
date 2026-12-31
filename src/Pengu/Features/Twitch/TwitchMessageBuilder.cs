@@ -14,6 +14,16 @@ public static class TwitchMessageBuilder
     /// </summary>
     private const string TestMarker = "**Test message** – nobody is mentioned";
 
+    /// <summary>
+    /// Color of the frame while the stream is live, which is the purple of Twitch
+    /// </summary>
+    private const uint LiveColor = 0x9146FF;
+
+    /// <summary>
+    /// Color of the frame after the end of the stream
+    /// </summary>
+    private const uint EndedColor = 0x80848E;
+
     #endregion // Constants
 
     #region Methods
@@ -26,18 +36,10 @@ public static class TwitchMessageBuilder
     public static MessageComponent Build(TwitchMessageContent content)
     {
         var address = $"https://www.twitch.tv/{content.Login}";
-        var container = new ContainerBuilder();
-        var details = CreateDetails(content);
+        var container = new ContainerBuilder().WithAccentColor(new Color(content.IsEnded ? EndedColor : LiveColor));
 
-        // A section requires an accessory.
-        if (content.BoxArtAddress != null && details.Count > 0)
-        {
-            container.AddComponent(new SectionBuilder(new ThumbnailBuilder(new UnfurledMediaItemProperties(content.BoxArtAddress)), details));
-        }
-        else
-        {
-            container.AddComponents([.. details]);
-        }
+        AddTexts(container, [new TextDisplayBuilder($"**{TwitchAnnouncementText.Escape(content.DisplayName)}**")], content.ProfileImageAddress);
+        AddTexts(container, CreateDetails(content), content.BoxArtAddress);
 
         if (content.PreviewAddress != null)
         {
@@ -46,6 +48,7 @@ public static class TwitchMessageBuilder
 
         container.AddComponent(new TextDisplayBuilder(CreateState(content)));
         container.AddComponent(new ActionRowBuilder().WithButton(ButtonBuilder.CreateLinkButton("Watch on Twitch", address)));
+        container.AddComponent(new TextDisplayBuilder($"-# Pengu • Twitch • {TimestampTag.FormatFromDateTimeOffset(content.UpdatedAt, TimestampTagStyles.ShortDateTime)}"));
 
         return new ComponentBuilderV2([
                                           new TextDisplayBuilder(CreateText(content, address)),
@@ -70,6 +73,25 @@ public static class TwitchMessageBuilder
         }
 
         return allowedMentions;
+    }
+
+    /// <summary>
+    /// Adds texts to the frame, with an image next to them when there is one
+    /// </summary>
+    /// <param name="container">Frame</param>
+    /// <param name="texts">Texts; without any, the image is left out as well</param>
+    /// <param name="imageAddress">Address of the image, or <see langword="null"/> when there is none</param>
+    private static void AddTexts(ContainerBuilder container, List<IMessageComponentBuilder> texts, string? imageAddress)
+    {
+        // A section requires texts and an accessory.
+        if (string.IsNullOrWhiteSpace(imageAddress) == false && texts.Count > 0)
+        {
+            container.AddComponent(new SectionBuilder(new ThumbnailBuilder(new UnfurledMediaItemProperties(imageAddress)), texts));
+        }
+        else
+        {
+            container.AddComponents([.. texts]);
+        }
     }
 
     /// <summary>

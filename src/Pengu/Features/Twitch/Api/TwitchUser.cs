@@ -22,5 +22,10 @@ public sealed class TwitchUser
     /// </summary>
     public required string DisplayName { get; init; }
 
+    /// <summary>
+    /// Address of the profile image
+    /// </summary>
+    public string? ProfileImageUrl { get; init; }
+
     #endregion // Properties
 }

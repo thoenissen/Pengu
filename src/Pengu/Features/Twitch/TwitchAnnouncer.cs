@@ -163,10 +163,12 @@ public sealed class TwitchAnnouncer
                                                      {
                                                          Login = notification.Login,
                                                          DisplayName = notification.DisplayName,
+                                                         ProfileImageAddress = notification.ProfileImageAddress,
                                                          Text = notification.Text,
                                                          Title = title,
                                                          Game = game,
                                                          StartedAt = _timeProvider.GetUtcNow(),
+                                                         UpdatedAt = _timeProvider.GetUtcNow(),
                                                          BoxArtAddress = await _imageService.FindBoxArtAsync(game, cancellationToken),
                                                          PreviewAddress = await _imageService.FindPreviewAsync(notification.Login, cancellationToken),
                                                          IsTest = true
@@ -303,12 +305,14 @@ public sealed class TwitchAnnouncer
                                                  {
                                                      Login = notification.Login,
                                                      DisplayName = notification.DisplayName,
+                                                     ProfileImageAddress = notification.ProfileImageAddress,
                                                      Text = notification.Text,
                                                      Mention = notification.Mention,
                                                      MentionRoleId = notification.MentionRoleId,
                                                      Title = stream.Title,
                                                      Game = stream.Game,
                                                      StartedAt = stream.StartedAt,
+                                                     UpdatedAt = _timeProvider.GetUtcNow(),
                                                      BoxArtAddress = stream.MessageBoxArtAddress,
                                                      PreviewAddress = stream.MessagePreviewAddress
                                                  });

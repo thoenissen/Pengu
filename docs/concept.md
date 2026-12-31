@@ -103,7 +103,7 @@ Twitch pushes changes through **EventSub**. The application receives them over a
 - Only streams of the type `live` count. Reruns, premieres and watch parties are neither recorded nor announced, because the Twitch API does not list them as live.
 - `stream.online` contains neither title nor game. They are read from the Twitch API when the event is processed.
 - On startup, after every new session, after a change of the Twitch settings, after a notification was added, paused, resumed or deleted, and once per hour, the application reconciles: it restores missing or revoked subscriptions, removes orphaned ones of its own conduit and compares the live state once. This recovers events missed during a downtime or an interruption, because Twitch does not send them again. This is a safety net, not the detection.
-- The reconciliation also reads the login and the display name of every channel by its user ID, also for paused notifications, and stores changed names. After a rename at Twitch, the new name is therefore used after an hour at the latest, as long as Twitch answers. A channel that Twitch no longer returns keeps its stored names, and a failure to read the names does not prevent the other steps.
+- The reconciliation also reads the login, the display name and the profile image of every channel by its user ID, also for paused notifications, and stores changed ones. After a rename at Twitch, the new name is therefore used after an hour at the latest, as long as Twitch answers. A channel that Twitch no longer returns keeps its stored values, and a failure to read them does not prevent the other steps.
 - Twitch does not tell the time of an end that was missed, so the reconciliation records it as unknown.
 - When a session, a subscription or a stream was new, and after a notification was added, paused, resumed or deleted, the reconciliation is repeated after five minutes, because the Twitch API can still answer with an earlier state.
 - The reconciliation also runs five minutes after every stream start that comes from an event, because the Twitch API can still answer with the previous title and game at the start.
@@ -114,17 +114,21 @@ The message uses Components V2:
 
 ```
 @everyone Arcanum_LP is now live on Twitch!
+┃ <name of the streamer>                [profile image of the streamer]
 ┃ <title of the stream>                 [box art of the game]
 ┃ Playing: <game>
 ┃ [ preview image of the stream ]
 ┃ Live since <timestamp>
 ┃ [ Watch on Twitch ]
+┃ Pengu • Twitch • <time of the last change>
 ```
 
+- The frame is purple while the stream is live and grey after its end.
+- The last line is small and tells when the message was sent or changed last, which includes every refresh of the preview image.
 - Times are Discord timestamps, which every client shows in its own time zone.
 - Only the configured mention may notify somebody. Titles and names never trigger a mention.
 - Titles and names are shown as plain text; characters that format a text in Discord have no effect in them.
-- A game, box art or preview image that is missing is left out. Twitch usually has no preview image in the first minutes of a stream.
+- A game, profile image, box art or preview image that is missing is left out. Twitch usually has no preview image in the first minutes of a stream.
 - The preview image gets a changing query parameter, because Discord caches images by address.
 - After the end, `Stream ended after 3 h 25 min` replaces the line `Live since <timestamp>`, or only `Stream ended` when the end was missed or the notification was deleted during the stream. The preview image is removed, everything else stays. The duration counts from the first start, including interruptions of at most ten minutes.
 
@@ -148,7 +152,7 @@ The message uses Components V2:
 - When a message was deleted in Discord, it is neither edited nor sent again.
 - When Discord rejects a change of the message, the error is shown at the notification and the change is not repeated by itself; the next change or refresh brings the message up to date. A rejected closing is not repeated. A failure that passes by itself and an unknown outcome are repeated, because an edit cannot create a second message.
 - The error stays when a later change of a message succeeds; only the next announcement or a test message clears it.
-- A changed text or mention and a changed name of the Twitch channel apply to the running message with its next edit and notify nobody.
+- A changed text or mention and a changed name or profile image of the Twitch channel apply to the running message with its next edit and notify nobody.
 - While a notification is paused, the message of a live stream stays unchanged until it is resumed or deleted. An end that was recorded before is still shown.
 - A failure to change the message never prevents the deletion of a notification. A failure that passes by itself is repeated until the message is closed. A rejected closing is not repeated and only logged, so the message stays as it is.
 - A channel that is added again within two days keeps its recorded streams. A stream is therefore not announced a second time, and the message of a stream that is still live continues in its Discord channel with the new text and mention, without notifying anybody. An announcement that was not sent yet follows the rule for discovered streams.
@@ -180,7 +184,7 @@ Discord channels and roles are chosen from lists that the bot provides, never by
 | Entity | Content |
 |---|---|
 | Setting | Key and value; secrets encrypted; also holds the ID of the Twitch conduit, which is not editable |
-| Twitch notification | Twitch user ID, login and display name, Discord channel, mention, text, paused, last error, time of the deletion (empty while it exists) |
+| Twitch notification | Twitch user ID, login, display name and address of the profile image, Discord channel, mention, text, paused, last error, time of the deletion (empty while it exists) |
 | Stream | Notification, Twitch stream ID, title, game, start, start after the last restart, whether it is live, last time it was known to be live, end (empty while it is live, when it was missed and when the notification was deleted during the stream), state of the announcement and its deadline (empty when the start came from an event), Discord channel and message ID, what the message shows (title, game, images, whether it is live, end) and when it was updated last |
 | Twitch event | Message ID, type, content, received and processed time, notification for which it was given up (empty for every other event and after the channel was deleted and added again); deleted after one day |
 

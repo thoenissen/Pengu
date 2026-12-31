@@ -11,7 +11,7 @@ using Pengu.Infrastructure.Database;
 namespace Pengu.Features.Twitch;
 
 /// <summary>
-/// Compares session, subscriptions, live state and names of the channels with Twitch and corrects what events did not tell
+/// Compares session, subscriptions, live state, names and profile images of the channels with Twitch and corrects what events did not tell
 /// </summary>
 /// <remarks>
 /// A failure of one step does not prevent the others. One instance serves one run.
@@ -153,8 +153,8 @@ public sealed class TwitchReconciler
 
             await RunStepAsync("Comparing the live state", () => CompareStreamsAsync(credentials, cancellationToken), cancellationToken);
 
-            // The names are the least urgent, so a slow answer must not delay the other steps.
-            await RunStepAsync("Refreshing the names of the channels", () => RefreshNamesAsync(credentials, cancellationToken), cancellationToken);
+            // Names and profile images are the least urgent, so a slow answer must not delay the other steps.
+            await RunStepAsync("Refreshing the names and profile images of the channels", () => RefreshChannelsAsync(credentials, cancellationToken), cancellationToken);
         }
         catch (TwitchCredentialsRejectedException)
         {
@@ -528,13 +528,13 @@ public sealed class TwitchReconciler
     }
 
     /// <summary>
-    /// Stores the names of the channels that were renamed at Twitch, including the ones of paused notifications but not of deleted
-    /// ones. A channel that Twitch does not return keeps its names.
+    /// Stores the names and profile images of the channels that changed at Twitch, including the ones of paused notifications but
+    /// not of deleted ones. A channel that Twitch does not return keeps its values.
     /// </summary>
     /// <param name="credentials">Credentials</param>
     /// <param name="cancellationToken">Cancellation token</param>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
-    private async Task RefreshNamesAsync(TwitchCredentials credentials, CancellationToken cancellationToken)
+    private async Task RefreshChannelsAsync(TwitchCredentials credentials, CancellationToken cancellationToken)
     {
         var notifications = await _context.TwitchNotifications.AsNoTracking()
                                                               .ToDictionaryAsync(notification => notification.TwitchUserId, cancellationToken);
@@ -547,12 +547,15 @@ public sealed class TwitchReconciler
         foreach (var user in await _apiClient.GetUsersAsync(credentials, notifications.Keys, cancellationToken))
         {
             if (notifications.TryGetValue(user.Id, out var notification)
-                && (notification.Login != user.Login || notification.DisplayName != user.DisplayName))
+                && (notification.Login != user.Login
+                    || notification.DisplayName != user.DisplayName
+                    || notification.ProfileImageAddress != user.ProfileImageUrl))
             {
-                // The web interface can change or delete the notification at the same time, so only the names are written.
+                // The web interface can change or delete the notification at the same time, so only these values are written.
                 await _context.TwitchNotifications.Where(entry => entry.Id == notification.Id)
                                                   .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Login, user.Login)
-                                                                                        .SetProperty(entry => entry.DisplayName, user.DisplayName),
+                                                                                        .SetProperty(entry => entry.DisplayName, user.DisplayName)
+                                                                                        .SetProperty(entry => entry.ProfileImageAddress, user.ProfileImageUrl),
                                                                       cancellationToken);
             }
         }

@@ -17,6 +17,16 @@ public class TwitchMessageBuilderTests
     private const ulong RoleId = 700000000000000051;
 
     /// <summary>
+    /// Address of the profile image
+    /// </summary>
+    private const string ProfileImageAddress = "https://example.com/profile.png";
+
+    /// <summary>
+    /// Last line of the frame
+    /// </summary>
+    private const string Footer = "-# Pengu • Twitch • <t:1700000600:f>";
+
+    /// <summary>
     /// Address of the box art
     /// </summary>
     private const string BoxArtAddress = "https://example.com/box-art.jpg";
@@ -43,18 +53,54 @@ public class TwitchMessageBuilderTests
 
         var components = GetContainer(message).Components.ToList();
 
-        Assert.Equal([ComponentType.Section, ComponentType.MediaGallery, ComponentType.TextDisplay, ComponentType.ActionRow], components.Select(component => component.Type));
+        Assert.Equal([ComponentType.Section, ComponentType.Section, ComponentType.MediaGallery, ComponentType.TextDisplay, ComponentType.ActionRow, ComponentType.TextDisplay], components.Select(component => component.Type));
 
-        var section = (SectionComponent)components[0];
+        var author = (SectionComponent)components[0];
+
+        Assert.Equal("**Name**", Assert.IsType<TextDisplayComponent>(Assert.Single(author.Components)).Content);
+        Assert.Equal(ProfileImageAddress, Assert.IsType<ThumbnailComponent>(author.Accessory).Media.Url);
+
+        var section = (SectionComponent)components[1];
 
         Assert.Equal([@"### A \*title\*", "Playing: Chess"], section.Components.Select(component => ((TextDisplayComponent)component).Content));
         Assert.Equal(BoxArtAddress, Assert.IsType<ThumbnailComponent>(section.Accessory).Media.Url);
-        Assert.Equal(PreviewAddress, Assert.Single(((MediaGalleryComponent)components[1]).Items).Media.Url);
-        Assert.Equal("Live since <t:1700000000:f>", ((TextDisplayComponent)components[2]).Content);
+        Assert.Equal(PreviewAddress, Assert.Single(((MediaGalleryComponent)components[2]).Items).Media.Url);
+        Assert.Equal("Live since <t:1700000000:f>", ((TextDisplayComponent)components[3]).Content);
 
-        var button = Assert.IsType<ButtonComponent>(Assert.Single(((ActionRowComponent)components[3]).Components));
+        var button = Assert.IsType<ButtonComponent>(Assert.Single(((ActionRowComponent)components[4]).Components));
 
         Assert.Equal((ButtonStyle.Link, "Watch on Twitch", "https://www.twitch.tv/some_name"), (button.Style, button.Label, button.Url));
+        Assert.Equal(Footer, ((TextDisplayComponent)components[5]).Content);
+    }
+
+    /// <summary>
+    /// The frame is purple while the stream is live and grey after its end
+    /// </summary>
+    /// <param name="isEnded">Value indicating whether the stream has ended</param>
+    /// <param name="color">Expected color</param>
+    [Theory]
+    [InlineData(false, 0x9146FFu)]
+    [InlineData(true, 0x80848Eu)]
+    public void ColorShowsWhetherStreamIsLive(bool isEnded, uint color)
+    {
+        var container = GetContainer(TwitchMessageBuilder.Build(CreateContent(isEnded: isEnded)));
+
+        Assert.Equal(color, container.AccentColor);
+    }
+
+    /// <summary>
+    /// Without a profile image, the name is shown alone, and its characters do not format it
+    /// </summary>
+    /// <param name="profileImageAddress">Address of the profile image</param>
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public void MissingProfileImageIsLeftOut(string? profileImageAddress)
+    {
+        var components = GetContainer(TwitchMessageBuilder.Build(CreateContent(displayName: "some_name", profileImageAddress: profileImageAddress))).Components;
+
+        Assert.Equal(@"**some\_name**", Assert.IsType<TextDisplayComponent>(components.First()).Content);
+        Assert.Single(components.OfType<SectionComponent>());
     }
 
     /// <summary>
@@ -95,8 +141,8 @@ public class TwitchMessageBuilderTests
                             .OfType<TextDisplayComponent>()
                             .Select(component => component.Content);
 
-        Assert.Equal(hasBoxArt && details.Count > 0, sections.Count == 1);
-        Assert.Equal([.. details, "Live since <t:1700000000:f>"], texts);
+        Assert.Equal(hasBoxArt && details.Count > 0, sections.Count == 2);
+        Assert.Equal(["**Name**", .. details, "Live since <t:1700000000:f>", Footer], texts);
         Assert.Equal(hasPreview ? 1 : 0, components.OfType<MediaGalleryComponent>().Count());
         Assert.Single(components.OfType<ActionRowComponent>());
     }
@@ -154,12 +200,13 @@ public class TwitchMessageBuilderTests
     [InlineData(((26 * 60) + 5) * 60, "Stream ended after 26 h 5 min")]
     public void EndReplacesStart(int? seconds, string text)
     {
-        var components = GetContainer(TwitchMessageBuilder.Build(CreateContent(boxArtAddress: null,
+        var components = GetContainer(TwitchMessageBuilder.Build(CreateContent(profileImageAddress: null,
+                                                                               boxArtAddress: null,
                                                                                previewAddress: null,
                                                                                isEnded: true,
                                                                                duration: seconds is { } value ? TimeSpan.FromSeconds(value) : null))).Components;
 
-        Assert.Equal([@"### A \*title\*", "Playing: Chess", text], components.OfType<TextDisplayComponent>().Select(component => component.Content));
+        Assert.Equal(["**Name**", @"### A \*title\*", "Playing: Chess", text, Footer], components.OfType<TextDisplayComponent>().Select(component => component.Content));
         Assert.Single(components.OfType<ActionRowComponent>());
     }
 
@@ -170,7 +217,7 @@ public class TwitchMessageBuilderTests
     public void LongestValuesAreAccepted()
     {
         var text = string.Concat(Enumerable.Repeat(TwitchAnnouncementText.TitlePlaceholder, TwitchAnnouncementText.MaximumLength / TwitchAnnouncementText.TitlePlaceholder.Length));
-        var message = TwitchMessageBuilder.Build(CreateContent(new string('*', 140), new string('*', 255), mention: TwitchMention.Role, roleId: RoleId, text: text));
+        var message = TwitchMessageBuilder.Build(CreateContent(new string('*', 140), new string('*', 255), mention: TwitchMention.Role, roleId: RoleId, text: text, displayName: new string('_', 25)));
         var components = GetContainer(message).Components;
         var texts = components.OfType<SectionComponent>()
                               .SelectMany(section => section.Components)
@@ -180,7 +227,7 @@ public class TwitchMessageBuilderTests
                               .Select(component => component.Content)
                               .ToList();
 
-        Assert.Equal(4, texts.Count);
+        Assert.Equal(6, texts.Count);
         Assert.InRange(texts.Sum(content => content.Length), TwitchAnnouncementText.MaximumFormattedLength, 4000);
     }
 
@@ -207,6 +254,8 @@ public class TwitchMessageBuilderTests
     /// <param name="isTest">Value indicating whether it is a test message</param>
     /// <param name="isEnded">Value indicating whether the stream has ended</param>
     /// <param name="duration">Duration</param>
+    /// <param name="displayName">Display name of the channel</param>
+    /// <param name="profileImageAddress">Address of the profile image</param>
     /// <returns>Content</returns>
     private static TwitchMessageContent CreateContent(string title = "A *title*",
                                                       string game = "Chess",
@@ -217,18 +266,22 @@ public class TwitchMessageBuilderTests
                                                       string text = "{streamer} is live",
                                                       bool isTest = false,
                                                       bool isEnded = false,
-                                                      TimeSpan? duration = null)
+                                                      TimeSpan? duration = null,
+                                                      string displayName = "Name",
+                                                      string? profileImageAddress = ProfileImageAddress)
     {
         return new TwitchMessageContent
                {
                    Login = "some_name",
-                   DisplayName = "Name",
+                   DisplayName = displayName,
+                   ProfileImageAddress = profileImageAddress,
                    Text = text,
                    Mention = mention,
                    MentionRoleId = roleId,
                    Title = title,
                    Game = game,
                    StartedAt = DateTimeOffset.FromUnixTimeSeconds(1700000000),
+                   UpdatedAt = DateTimeOffset.FromUnixTimeSeconds(1700000600),
                    BoxArtAddress = boxArtAddress,
                    PreviewAddress = previewAddress,
                    IsTest = isTest,

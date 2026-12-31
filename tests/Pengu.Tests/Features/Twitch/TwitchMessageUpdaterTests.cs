@@ -866,7 +866,7 @@ public partial class TwitchMessageUpdaterTests
     }
 
     /// <summary>
-    /// A new name of the channel does not cause an edit of its own and appears with the next refresh
+    /// A new name and profile image of the channel do not cause an edit of their own and appear with the next refresh
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
     [Fact]
@@ -874,7 +874,7 @@ public partial class TwitchMessageUpdaterTests
     {
         await using (var application = await StartAnnouncedAsync())
         {
-            application.Twitch.AddUser(TwitchApplication.Channel, "renamed", "Renamed");
+            application.Twitch.AddUser(TwitchApplication.Channel, "renamed", "Renamed", "https://example.com/renamed.png");
 
             await application.ReconcileAsync();
 
@@ -885,6 +885,7 @@ public partial class TwitchMessageUpdaterTests
             var content = await application.AssertEditsAsync(1);
 
             Assert.Contains("Renamed is live", content, StringComparison.Ordinal);
+            Assert.Contains("https://example.com/renamed.png", content, StringComparison.Ordinal);
             Assert.Contains("https://www.twitch.tv/renamed", content, StringComparison.Ordinal);
             Assert.DoesNotContain("https://www.twitch.tv/login1000", content, StringComparison.Ordinal);
 

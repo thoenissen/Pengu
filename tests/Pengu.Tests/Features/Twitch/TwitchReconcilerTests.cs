@@ -470,6 +470,30 @@ public class TwitchReconcilerTests
     }
 
     /// <summary>
+    /// A new profile image is stored, also when the names stay the same
+    /// </summary>
+    /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
+    [Fact]
+    public async Task NewProfileImageIsStored()
+    {
+        await using (var application = await TwitchApplication.CreateAsync(_fixture))
+        {
+            await application.StartConnectedAsync();
+
+            foreach (var address in new[] { "https://example.com/first.png", "https://example.com/second.png" })
+            {
+                application.Twitch.AddUser(TwitchApplication.Channel, "login1000", "Name1000", address);
+
+                await application.ReconcileAsync();
+
+                Assert.Equal(address,
+                             await application.UseDatabaseAsync(context => context.TwitchNotifications.Select(notification => notification.ProfileImageAddress)
+                                                                                                      .SingleAsync(TestContext.Current.CancellationToken)));
+            }
+        }
+    }
+
+    /// <summary>
     /// A deleted notification keeps its names, while the ones of the other notifications are stored
     /// </summary>
     /// <returns>A <see cref="Task"/> representing the asynchronous operation</returns>
@@ -525,7 +549,7 @@ public class TwitchReconcilerTests
             Assert.Equal([(TwitchApplication.Channel, "login1000", "Name1000")], await GetNamesAsync(application));
 
             // The failure must end with its step, otherwise the result of the whole run is lost.
-            Assert.Contains("Refreshing the names of the channels failed during the reconciliation", application.Logs.GetText(), StringComparison.Ordinal);
+            Assert.Contains("Refreshing the names and profile images of the channels failed during the reconciliation", application.Logs.GetText(), StringComparison.Ordinal);
 
             application.Twitch.OnRequest = null;
 

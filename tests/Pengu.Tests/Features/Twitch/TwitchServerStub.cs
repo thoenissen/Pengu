@@ -155,9 +155,9 @@ public sealed class TwitchServerStub : IAsyncDisposable
     private readonly Dictionary<string, (string Title, string Game)> _channels = [];
 
     /// <summary>
-    /// User ID and display name by the login name
+    /// User ID, display name and address of the profile image by the login name
     /// </summary>
-    private readonly Dictionary<string, (string Id, string DisplayName)> _users = [];
+    private readonly Dictionary<string, (string Id, string DisplayName, string ProfileImageAddress)> _users = [];
 
     /// <summary>
     /// Number of issued tokens
@@ -406,7 +406,8 @@ public sealed class TwitchServerStub : IAsyncDisposable
     /// <param name="id">ID</param>
     /// <param name="login">Login name</param>
     /// <param name="displayName">Display name</param>
-    public void AddUser(string id, string login, string displayName)
+    /// <param name="profileImageAddress">Address of the profile image</param>
+    public void AddUser(string id, string login, string displayName, string profileImageAddress = "https://example.com/profile.png")
     {
         lock (_lock)
         {
@@ -415,7 +416,7 @@ public sealed class TwitchServerStub : IAsyncDisposable
                 _users.Remove(previousLogin);
             }
 
-            _users[login] = (id, displayName);
+            _users[login] = (id, displayName, profileImageAddress);
         }
     }
 
@@ -1044,7 +1045,8 @@ public sealed class TwitchServerStub : IAsyncDisposable
                                                                                        {
                                                                                            id = user.Value.Id,
                                                                                            login = user.Key,
-                                                                                           display_name = user.Value.DisplayName
+                                                                                           display_name = user.Value.DisplayName,
+                                                                                           profile_image_url = user.Value.ProfileImageAddress
                                                                                        })
                                      ]);
     }

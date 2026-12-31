@@ -28,6 +28,11 @@ public sealed class TwitchNotification
     public required string DisplayName { get; set; }
 
     /// <summary>
+    /// Address of the profile image of the Twitch channel, or <see langword="null"/> when it is not known yet
+    /// </summary>
+    public string? ProfileImageAddress { get; set; }
+
+    /// <summary>
     /// ID of the Discord channel
     /// </summary>
     public ulong DiscordChannelId { get; set; }
