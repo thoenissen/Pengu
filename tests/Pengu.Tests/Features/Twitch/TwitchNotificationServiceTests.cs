@@ -111,7 +111,11 @@ public sealed class TwitchNotificationServiceTests : IAsyncLifetime
         _twitch.AddUser("1000", "renamed", "Renamed");
 
         Assert.Equal(TwitchNotificationErrors.AlreadyConfigured, await AddAsync("renamed"));
-        Assert.Equal("name", Assert.Single(await GetNotificationsAsync()).Login);
+
+        var notification = Assert.Single(await GetNotificationsAsync());
+
+        Assert.Equal("name", notification.Login);
+        Assert.Equal("https://example.com/profile.png", notification.ProfileImageAddress);
     }
 
     /// <summary>
@@ -257,7 +261,7 @@ public sealed class TwitchNotificationServiceTests : IAsyncLifetime
                                });
         await DeleteAsync(id);
 
-        _twitch.AddUser("1000", "renamed", "Renamed");
+        _twitch.AddUser("1000", "renamed", "Renamed", "https://example.com/renamed.png");
 
         var input = CreateInput("renamed");
 
@@ -272,6 +276,7 @@ public sealed class TwitchNotificationServiceTests : IAsyncLifetime
         Assert.Equal("1000", notification.TwitchUserId);
         Assert.Equal("renamed", notification.Login);
         Assert.Equal("Renamed", notification.DisplayName);
+        Assert.Equal("https://example.com/renamed.png", notification.ProfileImageAddress);
         Assert.Equal(DiscordStubServer.NewsId, notification.DiscordChannelId);
         Assert.Equal(TwitchMention.Everyone, notification.Mention);
         Assert.Null(notification.MentionRoleId);

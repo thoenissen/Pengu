@@ -18,6 +18,11 @@ public sealed class TwitchMessageContent
     public required string DisplayName { get; init; }
 
     /// <summary>
+    /// Address of the profile image of the channel, or <see langword="null"/> when there is none
+    /// </summary>
+    public string? ProfileImageAddress { get; init; }
+
+    /// <summary>
     /// Text of the announcement with its placeholders
     /// </summary>
     public required string Text { get; init; }
@@ -56,6 +61,11 @@ public sealed class TwitchMessageContent
     /// Duration of an ended stream, or <see langword="null"/> when its end was missed
     /// </summary>
     public TimeSpan? Duration { get; init; }
+
+    /// <summary>
+    /// Time at which the message is sent or changed
+    /// </summary>
+    public required DateTimeOffset UpdatedAt { get; init; }
 
     /// <summary>
     /// Address of the box art, or <see langword="null"/> when there is none

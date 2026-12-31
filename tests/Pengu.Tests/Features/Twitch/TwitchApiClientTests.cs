@@ -268,6 +268,7 @@ public sealed class TwitchApiClientTests : IAsyncLifetime
         Assert.Equal("2000", user.Id);
         Assert.Equal("second", user.Login);
         Assert.Equal("Second", user.DisplayName);
+        Assert.Equal("https://example.com/profile.png", user.ProfileImageUrl);
     }
 
     /// <summary>
