@@ -115,10 +115,12 @@ The message uses Components V2:
 ```
 @everyone Arcanum_LP is now live on Twitch!
 ┃ <name of the streamer>                [profile image of the streamer]
+┃ Live since <timestamp>
+┃ twitch.tv/<login of the streamer>
+┃ ─────────────────────────────────
 ┃ <title of the stream>                 [box art of the game]
 ┃ Playing: <game>
 ┃ [ preview image of the stream ]
-┃ Live since <timestamp>
 ┃ [ Watch on Twitch ]
 ┃ Pengu • Twitch • <time of the last change>
 ```
@@ -128,7 +130,7 @@ The message uses Components V2:
 - Times are Discord timestamps, which every client shows in its own time zone.
 - Only the configured mention may notify somebody. Titles and names never trigger a mention.
 - Titles and names are shown as plain text; characters that format a text in Discord have no effect in them.
-- A game, profile image, box art or preview image that is missing is left out. Twitch usually has no preview image in the first minutes of a stream.
+- A game, profile image, box art or preview image that is missing is left out. Without title and game, the separator and the box art are left out as well. Twitch usually has no preview image in the first minutes of a stream.
 - The preview image gets a changing query parameter, because Discord caches images by address.
 - After the end, `Stream ended after 3 h 25 min` replaces the line `Live since <timestamp>`, or only `Stream ended` when the end was missed or the notification was deleted during the stream. The preview image is removed, everything else stays. The duration counts from the first start, including interruptions of at most ten minutes.
 

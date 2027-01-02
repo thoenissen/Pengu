@@ -637,7 +637,7 @@ public class TwitchAnnouncerTests
 
             await application.AssertMessagesAsync(1);
 
-            Assert.Contains("\"Stream ended\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended\\n", await application.AssertEditsAsync(1), StringComparison.Ordinal);
         }
     }
 

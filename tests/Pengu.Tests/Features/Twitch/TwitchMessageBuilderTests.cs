@@ -53,19 +53,18 @@ public class TwitchMessageBuilderTests
 
         var components = GetContainer(message).Components.ToList();
 
-        Assert.Equal([ComponentType.Section, ComponentType.Section, ComponentType.MediaGallery, ComponentType.TextDisplay, ComponentType.ActionRow, ComponentType.TextDisplay], components.Select(component => component.Type));
+        Assert.Equal([ComponentType.Section, ComponentType.Separator, ComponentType.Section, ComponentType.MediaGallery, ComponentType.ActionRow, ComponentType.TextDisplay], components.Select(component => component.Type));
 
         var author = (SectionComponent)components[0];
 
-        Assert.Equal("**Name**", Assert.IsType<TextDisplayComponent>(Assert.Single(author.Components)).Content);
+        Assert.Equal("## Name\nLive since <t:1700000000:f>\n-# twitch.tv/some\\_name", Assert.IsType<TextDisplayComponent>(Assert.Single(author.Components)).Content);
         Assert.Equal(ProfileImageAddress, Assert.IsType<ThumbnailComponent>(author.Accessory).Media.Url);
 
-        var section = (SectionComponent)components[1];
+        var section = (SectionComponent)components[2];
 
-        Assert.Equal([@"### A \*title\*", "Playing: Chess"], section.Components.Select(component => ((TextDisplayComponent)component).Content));
+        Assert.Equal("### A \\*title\\*\nPlaying: Chess", Assert.IsType<TextDisplayComponent>(Assert.Single(section.Components)).Content);
         Assert.Equal(BoxArtAddress, Assert.IsType<ThumbnailComponent>(section.Accessory).Media.Url);
-        Assert.Equal(PreviewAddress, Assert.Single(((MediaGalleryComponent)components[2]).Items).Media.Url);
-        Assert.Equal("Live since <t:1700000000:f>", ((TextDisplayComponent)components[3]).Content);
+        Assert.Equal(PreviewAddress, Assert.Single(((MediaGalleryComponent)components[3]).Items).Media.Url);
 
         var button = Assert.IsType<ButtonComponent>(Assert.Single(((ActionRowComponent)components[4]).Components));
 
@@ -99,7 +98,7 @@ public class TwitchMessageBuilderTests
     {
         var components = GetContainer(TwitchMessageBuilder.Build(CreateContent(displayName: "some_name", profileImageAddress: profileImageAddress))).Components;
 
-        Assert.Equal(@"**some\_name**", Assert.IsType<TextDisplayComponent>(components.First()).Content);
+        Assert.StartsWith("## some\\_name\n", Assert.IsType<TextDisplayComponent>(components.First()).Content);
         Assert.Single(components.OfType<SectionComponent>());
     }
 
@@ -142,7 +141,8 @@ public class TwitchMessageBuilderTests
                             .Select(component => component.Content);
 
         Assert.Equal(hasBoxArt && details.Count > 0, sections.Count == 2);
-        Assert.Equal(["**Name**", .. details, "Live since <t:1700000000:f>", Footer], texts);
+        Assert.Equal(["## Name\nLive since <t:1700000000:f>\n-# twitch.tv/some\\_name", .. details.Count > 0 ? [string.Join('\n', details)] : Array.Empty<string>(), Footer], texts);
+        Assert.Equal(details.Count > 0 ? 1 : 0, components.OfType<SeparatorComponent>().Count());
         Assert.Equal(hasPreview ? 1 : 0, components.OfType<MediaGalleryComponent>().Count());
         Assert.Single(components.OfType<ActionRowComponent>());
     }
@@ -206,7 +206,7 @@ public class TwitchMessageBuilderTests
                                                                                isEnded: true,
                                                                                duration: seconds is { } value ? TimeSpan.FromSeconds(value) : null))).Components;
 
-        Assert.Equal(["**Name**", @"### A \*title\*", "Playing: Chess", text, Footer], components.OfType<TextDisplayComponent>().Select(component => component.Content));
+        Assert.Equal([$"## Name\n{text}\n-# twitch.tv/some\\_name", "### A \\*title\\*\nPlaying: Chess", Footer], components.OfType<TextDisplayComponent>().Select(component => component.Content));
         Assert.Single(components.OfType<ActionRowComponent>());
     }
 
@@ -227,7 +227,7 @@ public class TwitchMessageBuilderTests
                               .Select(component => component.Content)
                               .ToList();
 
-        Assert.Equal(6, texts.Count);
+        Assert.Equal(4, texts.Count);
         Assert.InRange(texts.Sum(content => content.Length), TwitchAnnouncementText.MaximumFormattedLength, 4000);
     }
 

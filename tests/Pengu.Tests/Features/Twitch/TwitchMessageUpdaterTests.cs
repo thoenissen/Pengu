@@ -239,7 +239,7 @@ public partial class TwitchMessageUpdaterTests
 
             var content = await application.AssertEditsAsync(2);
 
-            Assert.Contains("\"Stream ended after 3 h 25 min\"", content, StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended after 3 h 25 min\\n", content, StringComparison.Ordinal);
             Assert.DoesNotContain("Live since", content, StringComparison.Ordinal);
             Assert.Contains("### Title", content, StringComparison.Ordinal);
             Assert.Contains("/box-art/", content, StringComparison.Ordinal);
@@ -263,11 +263,11 @@ public partial class TwitchMessageUpdaterTests
 
             await application.ReconcileAsync();
 
-            Assert.Contains("\"Stream ended\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended\\n", await application.AssertEditsAsync(1), StringComparison.Ordinal);
 
             await application.EndStreamAsync("1");
 
-            Assert.Contains("\"Stream ended after 6 min\"", await application.AssertEditsAsync(2), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended after 6 min\\n", await application.AssertEditsAsync(2), StringComparison.Ordinal);
         }
     }
 
@@ -286,7 +286,7 @@ public partial class TwitchMessageUpdaterTests
 
             await application.EndStreamAsync("1");
 
-            Assert.Contains("\"Stream ended after 3 min\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended after 3 min\\n", await application.AssertEditsAsync(1), StringComparison.Ordinal);
 
             application.Clock.Advance(TimeSpan.FromMinutes(5));
 
@@ -302,7 +302,7 @@ public partial class TwitchMessageUpdaterTests
 
             await application.EndStreamAsync("2");
 
-            Assert.Contains("\"Stream ended after 10 min\"", await application.AssertEditsAsync(3), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended after 10 min\\n", await application.AssertEditsAsync(3), StringComparison.Ordinal);
 
             await application.AssertMessagesAsync(1);
         }
@@ -392,7 +392,7 @@ public partial class TwitchMessageUpdaterTests
             application.Twitch.EndStream(TwitchApplication.Channel);
             application.Start();
 
-            Assert.Contains("\"Stream ended\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended\\n", await application.AssertEditsAsync(1), StringComparison.Ordinal);
 
             await application.AssertMessagesAsync(1);
         }
@@ -421,7 +421,7 @@ public partial class TwitchMessageUpdaterTests
 
             application.Discord.AcceptEdits(DiscordStubServer.GeneralId);
 
-            Assert.Contains("\"Stream ended after 1 h\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended after 1 h\\n", await application.AssertEditsAsync(1), StringComparison.Ordinal);
             Assert.Null(await application.GetLastErrorAsync());
         }
     }
@@ -663,7 +663,7 @@ public partial class TwitchMessageUpdaterTests
             await application.ReconcileAsync();
 
             // A refresh that is overdue after resuming can come first.
-            Assert.Contains("\"Stream ended\"", application.Edits[^1].Content, StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended\\n", application.Edits[^1].Content, StringComparison.Ordinal);
         }
     }
 
@@ -684,7 +684,7 @@ public partial class TwitchMessageUpdaterTests
 
             application.Discord.AcceptEdits(DiscordStubServer.GeneralId);
 
-            Assert.Contains("\"Stream ended after 5 min\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended after 5 min\\n", await application.AssertEditsAsync(1), StringComparison.Ordinal);
         }
     }
 
@@ -709,7 +709,7 @@ public partial class TwitchMessageUpdaterTests
             var content = await application.AssertEditsAsync(1);
 
             Assert.StartsWith($"channels/{DiscordStubServer.GeneralId}/messages/{application.Discord.LastMessageId}", application.Edits[0].Endpoint, StringComparison.Ordinal);
-            Assert.Contains("\"Stream ended\"", content, StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended\\n", content, StringComparison.Ordinal);
             Assert.DoesNotContain("Live since", content, StringComparison.Ordinal);
             Assert.Contains("### Title", content, StringComparison.Ordinal);
             Assert.Null(FindPreview(content));
@@ -761,7 +761,7 @@ public partial class TwitchMessageUpdaterTests
 
             application.Discord.AcceptEdits(DiscordStubServer.GeneralId);
 
-            Assert.Contains("\"Stream ended after 5 min\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended after 5 min\\n", await application.AssertEditsAsync(1), StringComparison.Ordinal);
         }
     }
 
@@ -793,7 +793,7 @@ public partial class TwitchMessageUpdaterTests
 
             application.Discord.AcceptEdits(DiscordStubServer.GeneralId);
 
-            Assert.Contains("\"Stream ended\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+            Assert.Contains("\\nStream ended\\n", await application.AssertEditsAsync(1), StringComparison.Ordinal);
 
             await application.ReconcileAsync();
 
@@ -952,7 +952,7 @@ public partial class TwitchMessageUpdaterTests
             }
             else
             {
-                Assert.Contains(change == "text" ? "New text" : "\"Stream ended\"", await application.AssertEditsAsync(1), StringComparison.Ordinal);
+                Assert.Contains(change == "text" ? "New text" : "\\nStream ended\\n", await application.AssertEditsAsync(1), StringComparison.Ordinal);
             }
         }
     }
@@ -982,7 +982,7 @@ public partial class TwitchMessageUpdaterTests
 
             var content = await application.AssertEditsAsync(1);
 
-            Assert.Contains(isLive ? "Live since" : "\"Stream ended\"", content, StringComparison.Ordinal);
+            Assert.Contains(isLive ? "Live since" : "\\nStream ended\\n", content, StringComparison.Ordinal);
             Assert.Contains("/box-art/", content, StringComparison.Ordinal);
 
             await application.AssertEditsAsync(1);
