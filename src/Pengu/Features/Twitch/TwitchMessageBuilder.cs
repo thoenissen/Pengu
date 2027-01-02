@@ -38,15 +38,22 @@ public static class TwitchMessageBuilder
         var address = $"https://www.twitch.tv/{content.Login}";
         var container = new ContainerBuilder().WithAccentColor(new Color(content.IsEnded ? EndedColor : LiveColor));
 
-        AddTexts(container, [new TextDisplayBuilder($"**{TwitchAnnouncementText.Escape(content.DisplayName)}**")], content.ProfileImageAddress);
-        AddTexts(container, CreateDetails(content), content.BoxArtAddress);
+        // TODO: Show the profile image smaller than the box art with WithSize(ThumbnailSize.Medium) as soon as a release of Discord.Net contains it.
+        AddText(container, CreateChannel(content), content.ProfileImageAddress);
+
+        var details = CreateDetails(content);
+
+        if (details.Length > 0)
+        {
+            container.AddComponent(new SeparatorBuilder());
+            AddText(container, details, content.BoxArtAddress);
+        }
 
         if (content.PreviewAddress != null)
         {
             container.AddComponent(new MediaGalleryBuilder([new MediaGalleryItemProperties(new UnfurledMediaItemProperties(content.PreviewAddress))]));
         }
 
-        container.AddComponent(new TextDisplayBuilder(CreateState(content)));
         container.AddComponent(new ActionRowBuilder().WithButton(ButtonBuilder.CreateLinkButton("Watch on Twitch", address)));
         container.AddComponent(new TextDisplayBuilder($"-# Pengu • Twitch • {TimestampTag.FormatFromDateTimeOffset(content.UpdatedAt, TimestampTagStyles.ShortDateTime)}"));
 
@@ -76,21 +83,23 @@ public static class TwitchMessageBuilder
     }
 
     /// <summary>
-    /// Adds texts to the frame, with an image next to them when there is one
+    /// Adds a text to the frame, with an image next to it when there is one
     /// </summary>
     /// <param name="container">Frame</param>
-    /// <param name="texts">Texts; without any, the image is left out as well</param>
+    /// <param name="text">Text</param>
     /// <param name="imageAddress">Address of the image, or <see langword="null"/> when there is none</param>
-    private static void AddTexts(ContainerBuilder container, List<IMessageComponentBuilder> texts, string? imageAddress)
+    private static void AddText(ContainerBuilder container, string text, string? imageAddress)
     {
-        // A section requires texts and an accessory.
-        if (string.IsNullOrWhiteSpace(imageAddress) == false && texts.Count > 0)
+        var display = new TextDisplayBuilder(text);
+
+        // A section requires an accessory.
+        if (string.IsNullOrWhiteSpace(imageAddress) == false)
         {
-            container.AddComponent(new SectionBuilder(new ThumbnailBuilder(new UnfurledMediaItemProperties(imageAddress)), texts));
+            container.AddComponent(new SectionBuilder(new ThumbnailBuilder(new UnfurledMediaItemProperties(imageAddress)), [display]));
         }
         else
         {
-            container.AddComponents([.. texts]);
+            container.AddComponent(display);
         }
     }
 
@@ -115,6 +124,16 @@ public static class TwitchMessageBuilder
                    TwitchMention.Role when content.MentionRoleId is { } roleId => $"{MentionUtils.MentionRole(roleId)} {text}",
                    _ => text
                };
+    }
+
+    /// <summary>
+    /// Creates the text with the name, the state and the address of the channel
+    /// </summary>
+    /// <param name="content">Content</param>
+    /// <returns>Text</returns>
+    private static string CreateChannel(TwitchMessageContent content)
+    {
+        return $"## {TwitchAnnouncementText.Escape(content.DisplayName)}\n{CreateState(content)}\n-# twitch.tv/{TwitchAnnouncementText.Escape(content.Login)}";
     }
 
     /// <summary>
@@ -157,25 +176,25 @@ public static class TwitchMessageBuilder
     }
 
     /// <summary>
-    /// Creates the texts for title and game
+    /// Creates the text with title and game
     /// </summary>
     /// <param name="content">Content</param>
-    /// <returns>Texts</returns>
-    private static List<IMessageComponentBuilder> CreateDetails(TwitchMessageContent content)
+    /// <returns>Text; empty when there is neither a title nor a game</returns>
+    private static string CreateDetails(TwitchMessageContent content)
     {
-        var details = new List<IMessageComponentBuilder>();
+        var details = new List<string>();
 
         if (string.IsNullOrWhiteSpace(content.Title) == false)
         {
-            details.Add(new TextDisplayBuilder($"### {TwitchAnnouncementText.Escape(content.Title)}"));
+            details.Add($"### {TwitchAnnouncementText.Escape(content.Title)}");
         }
 
         if (string.IsNullOrWhiteSpace(content.Game) == false)
         {
-            details.Add(new TextDisplayBuilder($"Playing: {TwitchAnnouncementText.Escape(content.Game)}"));
+            details.Add($"Playing: {TwitchAnnouncementText.Escape(content.Game)}");
         }
 
-        return details;
+        return string.Join('\n', details);
     }
 
     #endregion // Methods
